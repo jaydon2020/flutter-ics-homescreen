@@ -1,0 +1,228 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import '../models/phone_models.dart';
+
+List<PhoneContact> parseVCardContacts(String source) => _vCardBlocks(source)
+    .map(_contactFromVCard)
+    .whereType<PhoneContact>()
+    .toList();
+
+List<RecentCall> parseVCardRecents(String source) =>
+    _vCardBlocks(source).map(_recentFromVCard).whereType<RecentCall>().toList();
+
+List<String> _vCardBlocks(String source) {
+  final unfolded = _unfoldVCard(source);
+  return RegExp(
+    r'BEGIN:VCARD[\s\S]*?END:VCARD',
+    caseSensitive: false,
+  ).allMatches(unfolded).map((match) => match.group(0)!).toList();
+}
+
+String _unfoldVCard(String source) {
+  final unfolded = <String>[];
+  String? current;
+  for (final line in source.split(RegExp(r'\r?\n'))) {
+    if (current == null) {
+      current = line;
+    } else if (line.startsWith(' ') || line.startsWith('\t')) {
+      current += line.substring(1);
+    } else if (current.endsWith('=') && _isQuotedPrintableLine(current)) {
+      current = current.substring(0, current.length - 1) + line;
+    } else {
+      unfolded.add(current);
+      current = line;
+    }
+  }
+  if (current != null) unfolded.add(current);
+  return unfolded.join('\n');
+}
+
+bool _isQuotedPrintableLine(String line) {
+  final separator = line.indexOf(':');
+  return separator >= 0 &&
+      line
+          .substring(0, separator)
+          .toUpperCase()
+          .contains('ENCODING=QUOTED-PRINTABLE');
+}
+
+PhoneContact? _contactFromVCard(String card) {
+  final values = _vCardValues(card);
+  final numbers = values
+      .where((entry) => entry.key == 'TEL')
+      .map((entry) => entry.value)
+      .where((value) => normalizePhoneNumber(value).isNotEmpty)
+      .toSet()
+      .toList();
+  if (numbers.isEmpty) return null;
+  final name =
+      _first(values, 'FN') ?? _formatStructuredName(_first(values, 'N'));
+  final id = _first(values, 'UID') ?? '${name ?? ''}:${numbers.first}';
+  return PhoneContact(
+    id: id,
+    name: (name == null || name.trim().isEmpty) ? numbers.first : name.trim(),
+    numbers: numbers,
+    photo: _photo(values),
+  );
+}
+
+RecentCall? _recentFromVCard(String card) {
+  final values = _vCardValues(card);
+  final number = values
+      .where((entry) => entry.key == 'TEL')
+      .map((entry) => entry.value)
+      .firstOrNull;
+  final callLine = card
+      .split(RegExp(r'\r?\n'))
+      .where((line) => line.toUpperCase().startsWith('X-IRMC-CALL-DATETIME'))
+      .firstOrNull;
+  if (number == null || callLine == null) return null;
+  final upper = callLine.toUpperCase();
+  final value = callLine.substring(callLine.indexOf(':') + 1).trim();
+  final type = upper.contains('MISSED')
+      ? RecentCallType.missed
+      : upper.contains('DIALED') || upper.contains('OUTGOING')
+          ? RecentCallType.outgoing
+          : upper.contains('RECEIVED') || upper.contains('INCOMING')
+              ? RecentCallType.incoming
+              : RecentCallType.unknown;
+  final timestamp =
+      _parseBluetoothDate(value) ?? DateTime.fromMillisecondsSinceEpoch(0);
+  final name = _first(values, 'FN') ??
+      _formatStructuredName(_first(values, 'N')) ??
+      number;
+  return RecentCall(
+    id: '${normalizePhoneNumber(number)}:${timestamp.millisecondsSinceEpoch}:${type.name}',
+    name: name,
+    number: number,
+    timestamp: timestamp,
+    type: type,
+  );
+}
+
+List<_VCardValue> _vCardValues(String card) {
+  final result = <_VCardValue>[];
+  for (final line in card.split(RegExp(r'\r?\n'))) {
+    final colon = line.indexOf(':');
+    if (colon <= 0) continue;
+    final header = line.substring(0, colon).split(';');
+    final key = header.first.split('.').last.toUpperCase();
+    final parameters = <String, String>{};
+    for (final part in header.skip(1)) {
+      final equals = part.indexOf('=');
+      if (equals < 0) continue;
+      parameters[part.substring(0, equals).toUpperCase()] =
+          part.substring(equals + 1).replaceAll('"', '');
+    }
+    var value = line.substring(colon + 1);
+    if (parameters['ENCODING']?.toUpperCase() == 'QUOTED-PRINTABLE') {
+      value = _decodeQuotedPrintable(value, parameters['CHARSET']);
+    }
+    result.add(_VCardValue(key, _unescapeVCard(value)));
+  }
+  return result;
+}
+
+String? _first(List<_VCardValue> values, String key) => values
+    .where((entry) => entry.key == key)
+    .map((entry) => entry.value)
+    .firstOrNull;
+
+String? _formatStructuredName(String? value) {
+  if (value == null) return null;
+  final parts = value.split(';');
+  final ordered = [
+    if (parts.length > 1) parts[1],
+    if (parts.isNotEmpty) parts[0],
+  ].where((part) => part.trim().isNotEmpty);
+  final name = ordered.join(' ').trim();
+  return name.isEmpty ? null : name;
+}
+
+Uint8List? _photo(List<_VCardValue> values) {
+  final encoded = _first(values, 'PHOTO');
+  if (encoded == null || encoded.isEmpty || encoded.startsWith('http')) {
+    return null;
+  }
+  try {
+    return base64Decode(encoded);
+  } on FormatException {
+    return null;
+  }
+}
+
+String _unescapeVCard(String value) => value
+    .replaceAll(r'\n', '\n')
+    .replaceAll(r'\N', '\n')
+    .replaceAll(r'\,', ',')
+    .replaceAll(r'\;', ';')
+    .replaceAll(r'\\', '\\');
+
+String _decodeQuotedPrintable(String value, String? charset) {
+  final bytes = BytesBuilder(copy: false);
+  for (var index = 0; index < value.length; index++) {
+    if (value.codeUnitAt(index) == 0x3d && index + 2 < value.length) {
+      final decoded = int.tryParse(
+        value.substring(index + 1, index + 3),
+        radix: 16,
+      );
+      if (decoded != null) {
+        bytes.addByte(decoded);
+        index += 2;
+        continue;
+      }
+    }
+    final character = value[index];
+    final codeUnit = character.codeUnitAt(0);
+    if (codeUnit <= 0x7f) {
+      bytes.addByte(codeUnit);
+    } else {
+      bytes.add(utf8.encode(character));
+    }
+  }
+  final decoded = bytes.takeBytes();
+  final normalizedCharset =
+      charset?.replaceAll(RegExp(r'[-_]'), '').toUpperCase();
+  if (normalizedCharset == 'ISO88591' || normalizedCharset == 'LATIN1') {
+    return latin1.decode(decoded);
+  }
+  if (normalizedCharset == 'USASCII' || normalizedCharset == 'ASCII') {
+    return ascii.decode(decoded, allowInvalid: true);
+  }
+  return utf8.decode(decoded, allowMalformed: true);
+}
+
+DateTime? _parseBluetoothDate(String value) {
+  final match = RegExp(
+    r'^(\d{4})(\d{2})(\d{2})T?(\d{2})(\d{2})(\d{2})(Z|[+-]\d{2}:?\d{2})?',
+    caseSensitive: false,
+  ).firstMatch(value);
+  if (match == null) return DateTime.tryParse(value);
+  final year = int.parse(match.group(1)!);
+  final month = int.parse(match.group(2)!);
+  final day = int.parse(match.group(3)!);
+  final hour = int.parse(match.group(4)!);
+  final minute = int.parse(match.group(5)!);
+  final second = int.parse(match.group(6)!);
+  final zone = match.group(7);
+  if (zone == null) return DateTime(year, month, day, hour, minute, second);
+  var instant = DateTime.utc(year, month, day, hour, minute, second);
+  if (zone.toUpperCase() != 'Z') {
+    final digits = zone.substring(1).replaceAll(':', '');
+    final offset = Duration(
+      hours: int.parse(digits.substring(0, 2)),
+      minutes: int.parse(digits.substring(2, 4)),
+    );
+    instant =
+        zone.startsWith('+') ? instant.subtract(offset) : instant.add(offset);
+  }
+  return instant.toLocal();
+}
+
+class _VCardValue {
+  const _VCardValue(this.key, this.value);
+
+  final String key;
+  final String value;
+}

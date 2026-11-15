@@ -16,6 +16,12 @@ class VolumeBarState extends ConsumerState<VolumeBar> {
   }
 
   void increaseVolume() {
+    final call = ref.read(callStateProvider);
+    if (call.hasCall) {
+      final volume = (call.speakerVolume ?? 8) + 1;
+      ref.read(callStateProvider.notifier).setSpeakerVolume(volume);
+      return;
+    }
     double val = ref.read(audioStateProvider).volume;
     val += 10;
     if (val > 100) {
@@ -25,6 +31,12 @@ class VolumeBarState extends ConsumerState<VolumeBar> {
   }
 
   void decreaseVolume() {
+    final call = ref.read(callStateProvider);
+    if (call.hasCall) {
+      final volume = (call.speakerVolume ?? 8) - 1;
+      ref.read(callStateProvider.notifier).setSpeakerVolume(volume);
+      return;
+    }
     double val = ref.read(audioStateProvider).volume;
     val -= 10;
     if (val < 0) {
@@ -34,6 +46,10 @@ class VolumeBarState extends ConsumerState<VolumeBar> {
   }
 
   void setVolume(double value) {
+    if (ref.read(callStateProvider).hasCall) {
+      ref.read(callStateProvider.notifier).setSpeakerVolume(value.round());
+      return;
+    }
     ref.read(audioStateProvider.notifier).setVolume(value);
   }
 
@@ -47,8 +63,12 @@ class VolumeBarState extends ConsumerState<VolumeBar> {
 
   @override
   Widget build(BuildContext context) {
-    final volumeValue =
+    final call = ref.watch(callStateProvider);
+    final controlsCallVolume = call.hasCall;
+    final mediaVolume =
         ref.watch(audioStateProvider.select((audio) => audio.volume));
+    final volumeValue =
+        controlsCallVolume ? (call.speakerVolume ?? 8).toDouble() : mediaVolume;
     final isPlaying = ref.watch(playStateProvider);
 
     return Column(
@@ -115,12 +135,11 @@ class VolumeBarState extends ConsumerState<VolumeBar> {
                       ),
                       child: Slider(
                         min: 0,
-                        max: 100,
+                        max: controlsCallVolume ? 15 : 100,
                         value: volumeValue.toDouble(),
-                        divisions: 10,
-                        onChanged: (newValue) {
-                          setVolume(newValue);
-                        },
+                        divisions: controlsCallVolume ? 15 : 10,
+                        onChanged: controlsCallVolume ? (_) {} : setVolume,
+                        onChangeEnd: controlsCallVolume ? setVolume : null,
                       ),
                     ),
                   ),

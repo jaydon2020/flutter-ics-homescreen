@@ -45,10 +45,18 @@ packages:
     dependency: "direct main"
     description:
       name: bluez_native
-      sha256: a61de839827ea91a50d192113ddea7ec81d24541fd7ec17b6b040544bb770db7
+      sha256: e82e83d2b8f65627a629ff14b5273796b674bee05d05a10f477963bc56f6a519
       url: "https://pub.dev"
     source: hosted
-    version: "0.3.4"
+    version: "0.3.3"
+  bluez_obex_native:
+    dependency: "direct main"
+    description:
+      name: bluez_obex_native
+      sha256: "47ab947a5e3f34cdf3da36f73d7b1b66db0a6880e5a1d6f2f7d7f3c46ff113b6"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.1"
   boolean_selector:
     dependency: transitive
     description:
@@ -620,6 +628,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "6.1.0"
+  pipewire_telephony_native:
+    dependency: "direct main"
+    description:
+      name: pipewire_telephony_native
+      sha256: fc4771324e51df909fa8f21faa61154e56b9ee95031c6dfa19f99de4cc3b0989
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.1"
   platform:
     dependency: transitive
     description:
