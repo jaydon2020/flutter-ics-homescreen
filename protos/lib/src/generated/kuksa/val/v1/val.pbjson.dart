@@ -1,13 +1,15 @@
+// This is a generated file - do not edit.
 //
-//  Generated code. Do not modify.
-//  source: kuksa/val/v1/val.proto
-//
-// @dart = 2.12
+// Generated from kuksa/val/v1/val.proto.
+
+// @dart = 3.3
 
 // ignore_for_file: annotate_overrides, camel_case_types, comment_references
-// ignore_for_file: constant_identifier_names, library_prefixes
-// ignore_for_file: non_constant_identifier_names, prefer_final_fields
-// ignore_for_file: unnecessary_import, unnecessary_this, unused_import
+// ignore_for_file: constant_identifier_names
+// ignore_for_file: curly_braces_in_flow_control_structures
+// ignore_for_file: deprecated_member_use_from_same_package, library_prefixes
+// ignore_for_file: non_constant_identifier_names, prefer_relative_imports
+// ignore_for_file: unused_import
 
 import 'dart:convert' as $convert;
 import 'dart:core' as $core;
@@ -18,8 +20,22 @@ const EntryRequest$json = {
   '1': 'EntryRequest',
   '2': [
     {'1': 'path', '3': 1, '4': 1, '5': 9, '10': 'path'},
-    {'1': 'view', '3': 2, '4': 1, '5': 14, '6': '.kuksa.val.v1.View', '10': 'view'},
-    {'1': 'fields', '3': 3, '4': 3, '5': 14, '6': '.kuksa.val.v1.Field', '10': 'fields'},
+    {
+      '1': 'view',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.kuksa.val.v1.View',
+      '10': 'view'
+    },
+    {
+      '1': 'fields',
+      '3': 3,
+      '4': 3,
+      '5': 14,
+      '6': '.kuksa.val.v1.Field',
+      '10': 'fields'
+    },
   ],
 };
 
@@ -33,7 +49,14 @@ final $typed_data.Uint8List entryRequestDescriptor = $convert.base64Decode(
 const GetRequest$json = {
   '1': 'GetRequest',
   '2': [
-    {'1': 'entries', '3': 1, '4': 3, '5': 11, '6': '.kuksa.val.v1.EntryRequest', '10': 'entries'},
+    {
+      '1': 'entries',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.kuksa.val.v1.EntryRequest',
+      '10': 'entries'
+    },
   ],
 };
 
@@ -46,9 +69,30 @@ final $typed_data.Uint8List getRequestDescriptor = $convert.base64Decode(
 const GetResponse$json = {
   '1': 'GetResponse',
   '2': [
-    {'1': 'entries', '3': 1, '4': 3, '5': 11, '6': '.kuksa.val.v1.DataEntry', '10': 'entries'},
-    {'1': 'errors', '3': 2, '4': 3, '5': 11, '6': '.kuksa.val.v1.DataEntryError', '10': 'errors'},
-    {'1': 'error', '3': 3, '4': 1, '5': 11, '6': '.kuksa.val.v1.Error', '10': 'error'},
+    {
+      '1': 'entries',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.kuksa.val.v1.DataEntry',
+      '10': 'entries'
+    },
+    {
+      '1': 'errors',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.kuksa.val.v1.DataEntryError',
+      '10': 'errors'
+    },
+    {
+      '1': 'error',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.Error',
+      '10': 'error'
+    },
   ],
 };
 
@@ -62,8 +106,22 @@ final $typed_data.Uint8List getResponseDescriptor = $convert.base64Decode(
 const EntryUpdate$json = {
   '1': 'EntryUpdate',
   '2': [
-    {'1': 'entry', '3': 1, '4': 1, '5': 11, '6': '.kuksa.val.v1.DataEntry', '10': 'entry'},
-    {'1': 'fields', '3': 2, '4': 3, '5': 14, '6': '.kuksa.val.v1.Field', '10': 'fields'},
+    {
+      '1': 'entry',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.DataEntry',
+      '10': 'entry'
+    },
+    {
+      '1': 'fields',
+      '3': 2,
+      '4': 3,
+      '5': 14,
+      '6': '.kuksa.val.v1.Field',
+      '10': 'fields'
+    },
   ],
 };
 
@@ -76,7 +134,14 @@ final $typed_data.Uint8List entryUpdateDescriptor = $convert.base64Decode(
 const SetRequest$json = {
   '1': 'SetRequest',
   '2': [
-    {'1': 'updates', '3': 1, '4': 3, '5': 11, '6': '.kuksa.val.v1.EntryUpdate', '10': 'updates'},
+    {
+      '1': 'updates',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.kuksa.val.v1.EntryUpdate',
+      '10': 'updates'
+    },
   ],
 };
 
@@ -89,8 +154,22 @@ final $typed_data.Uint8List setRequestDescriptor = $convert.base64Decode(
 const SetResponse$json = {
   '1': 'SetResponse',
   '2': [
-    {'1': 'error', '3': 1, '4': 1, '5': 11, '6': '.kuksa.val.v1.Error', '10': 'error'},
-    {'1': 'errors', '3': 2, '4': 3, '5': 11, '6': '.kuksa.val.v1.DataEntryError', '10': 'errors'},
+    {
+      '1': 'error',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.Error',
+      '10': 'error'
+    },
+    {
+      '1': 'errors',
+      '3': 2,
+      '4': 3,
+      '5': 11,
+      '6': '.kuksa.val.v1.DataEntryError',
+      '10': 'errors'
+    },
   ],
 };
 
@@ -104,8 +183,22 @@ const SubscribeEntry$json = {
   '1': 'SubscribeEntry',
   '2': [
     {'1': 'path', '3': 1, '4': 1, '5': 9, '10': 'path'},
-    {'1': 'view', '3': 2, '4': 1, '5': 14, '6': '.kuksa.val.v1.View', '10': 'view'},
-    {'1': 'fields', '3': 3, '4': 3, '5': 14, '6': '.kuksa.val.v1.Field', '10': 'fields'},
+    {
+      '1': 'view',
+      '3': 2,
+      '4': 1,
+      '5': 14,
+      '6': '.kuksa.val.v1.View',
+      '10': 'view'
+    },
+    {
+      '1': 'fields',
+      '3': 3,
+      '4': 3,
+      '5': 14,
+      '6': '.kuksa.val.v1.Field',
+      '10': 'fields'
+    },
   ],
 };
 
@@ -119,7 +212,14 @@ final $typed_data.Uint8List subscribeEntryDescriptor = $convert.base64Decode(
 const SubscribeRequest$json = {
   '1': 'SubscribeRequest',
   '2': [
-    {'1': 'entries', '3': 1, '4': 3, '5': 11, '6': '.kuksa.val.v1.SubscribeEntry', '10': 'entries'},
+    {
+      '1': 'entries',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.kuksa.val.v1.SubscribeEntry',
+      '10': 'entries'
+    },
   ],
 };
 
@@ -132,7 +232,14 @@ final $typed_data.Uint8List subscribeRequestDescriptor = $convert.base64Decode(
 const SubscribeResponse$json = {
   '1': 'SubscribeResponse',
   '2': [
-    {'1': 'updates', '3': 1, '4': 3, '5': 11, '6': '.kuksa.val.v1.EntryUpdate', '10': 'updates'},
+    {
+      '1': 'updates',
+      '3': 1,
+      '4': 3,
+      '5': 11,
+      '6': '.kuksa.val.v1.EntryUpdate',
+      '10': 'updates'
+    },
   ],
 };
 
@@ -147,8 +254,8 @@ const GetServerInfoRequest$json = {
 };
 
 /// Descriptor for `GetServerInfoRequest`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List getServerInfoRequestDescriptor = $convert.base64Decode(
-    'ChRHZXRTZXJ2ZXJJbmZvUmVxdWVzdA==');
+final $typed_data.Uint8List getServerInfoRequestDescriptor =
+    $convert.base64Decode('ChRHZXRTZXJ2ZXJJbmZvUmVxdWVzdA==');
 
 @$core.Deprecated('Use getServerInfoResponseDescriptor instead')
 const GetServerInfoResponse$json = {
@@ -163,4 +270,3 @@ const GetServerInfoResponse$json = {
 final $typed_data.Uint8List getServerInfoResponseDescriptor = $convert.base64Decode(
     'ChVHZXRTZXJ2ZXJJbmZvUmVzcG9uc2USEgoEbmFtZRgBIAEoCVIEbmFtZRIYCgd2ZXJzaW9uGA'
     'IgASgJUgd2ZXJzaW9u');
-

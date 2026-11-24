@@ -1,463 +1,571 @@
-///
-//  Generated code. Do not modify.
-//  source: applauncher.proto
+// This is a generated file - do not edit.
 //
-// @dart = 2.12
-// ignore_for_file: annotate_overrides,camel_case_types,constant_identifier_names,directives_ordering,library_prefixes,non_constant_identifier_names,prefer_final_fields,return_of_invalid_type,unnecessary_const,unnecessary_import,unnecessary_this,unused_import,unused_shown_name
+// Generated from applauncher.proto.
+
+// @dart = 3.3
+
+// ignore_for_file: annotate_overrides, camel_case_types, comment_references
+// ignore_for_file: constant_identifier_names
+// ignore_for_file: curly_braces_in_flow_control_structures
+// ignore_for_file: deprecated_member_use_from_same_package, library_prefixes
+// ignore_for_file: non_constant_identifier_names, prefer_relative_imports
 
 import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-class StartRequest extends $pb.GeneratedMessage {
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(const $core.bool.fromEnvironment('protobuf.omit_message_names') ? '' : 'StartRequest', package: const $pb.PackageName(const $core.bool.fromEnvironment('protobuf.omit_message_names') ? '' : 'automotivegradelinux'), createEmptyInstance: create)
-    ..aOS(1, const $core.bool.fromEnvironment('protobuf.omit_field_names') ? '' : 'id')
-    ..hasRequiredFields = false
-  ;
+export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
-  StartRequest._() : super();
+class StartRequest extends $pb.GeneratedMessage {
   factory StartRequest({
     $core.String? id,
   }) {
-    final _result = create();
-    if (id != null) {
-      _result.id = id;
-    }
-    return _result;
+    final result = StartRequest._();
+    if (id != null) result.id = id;
+    return result;
   }
-  factory StartRequest.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory StartRequest.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
-  'Will be removed in next major version')
-  StartRequest clone() => StartRequest()..mergeFromMessage(this);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
-  'Will be removed in next major version')
-  StartRequest copyWith(void Function(StartRequest) updates) => super.copyWith((message) => updates(message as StartRequest)) as StartRequest; // ignore: deprecated_member_use
+
+  StartRequest._();
+
+  factory StartRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StartRequest()..mergeFromBuffer(data, registry);
+  factory StartRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StartRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'StartRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'automotivegradelinux'),
+      createEmptyInstance: StartRequest.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StartRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StartRequest copyWith(void Function(StartRequest) updates) =>
+      super.copyWith((message) => updates(message as StartRequest))
+          as StartRequest;
+
+  @$core.override
   $pb.BuilderInfo get info_ => _i;
+
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use StartRequest() / StartRequest.new instead')
   static StartRequest create() => StartRequest._();
-  StartRequest createEmptyInstance() => create();
-  static $pb.PbList<StartRequest> createRepeated() => $pb.PbList<StartRequest>();
+  static $pb.GeneratedMessage $_createMessage() => StartRequest._();
+  @$core.override
+  StartRequest createEmptyInstance() => StartRequest._();
   @$core.pragma('dart2js:noInline')
-  static StartRequest getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<StartRequest>(create);
+  static StartRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<StartRequest>(
+          StartRequest.$_createMessage);
   static StartRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
   $core.String get id => $_getSZ(0);
   @$pb.TagNumber(1)
-  set id($core.String v) { $_setString(0, v); }
+  set id($core.String value) => $_setString(0, value);
   @$pb.TagNumber(1)
   $core.bool hasId() => $_has(0);
   @$pb.TagNumber(1)
-  void clearId() => clearField(1);
+  void clearId() => $_clearField(1);
 }
 
 class StartResponse extends $pb.GeneratedMessage {
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(const $core.bool.fromEnvironment('protobuf.omit_message_names') ? '' : 'StartResponse', package: const $pb.PackageName(const $core.bool.fromEnvironment('protobuf.omit_message_names') ? '' : 'automotivegradelinux'), createEmptyInstance: create)
-    ..aOB(1, const $core.bool.fromEnvironment('protobuf.omit_field_names') ? '' : 'status')
-    ..aOS(2, const $core.bool.fromEnvironment('protobuf.omit_field_names') ? '' : 'message')
-    ..hasRequiredFields = false
-  ;
-
-  StartResponse._() : super();
   factory StartResponse({
     $core.bool? status,
     $core.String? message,
   }) {
-    final _result = create();
-    if (status != null) {
-      _result.status = status;
-    }
-    if (message != null) {
-      _result.message = message;
-    }
-    return _result;
+    final result = StartResponse._();
+    if (status != null) result.status = status;
+    if (message != null) result.message = message;
+    return result;
   }
-  factory StartResponse.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory StartResponse.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
-  'Will be removed in next major version')
-  StartResponse clone() => StartResponse()..mergeFromMessage(this);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
-  'Will be removed in next major version')
-  StartResponse copyWith(void Function(StartResponse) updates) => super.copyWith((message) => updates(message as StartResponse)) as StartResponse; // ignore: deprecated_member_use
+
+  StartResponse._();
+
+  factory StartResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StartResponse()..mergeFromBuffer(data, registry);
+  factory StartResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StartResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'StartResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'automotivegradelinux'),
+      createEmptyInstance: StartResponse.$_createMessage)
+    ..aOB(1, _omitFieldNames ? '' : 'status')
+    ..aOS(2, _omitFieldNames ? '' : 'message')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StartResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StartResponse copyWith(void Function(StartResponse) updates) =>
+      super.copyWith((message) => updates(message as StartResponse))
+          as StartResponse;
+
+  @$core.override
   $pb.BuilderInfo get info_ => _i;
+
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use StartResponse() / StartResponse.new instead')
   static StartResponse create() => StartResponse._();
-  StartResponse createEmptyInstance() => create();
-  static $pb.PbList<StartResponse> createRepeated() => $pb.PbList<StartResponse>();
+  static $pb.GeneratedMessage $_createMessage() => StartResponse._();
+  @$core.override
+  StartResponse createEmptyInstance() => StartResponse._();
   @$core.pragma('dart2js:noInline')
-  static StartResponse getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<StartResponse>(create);
+  static StartResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<StartResponse>(
+          StartResponse.$_createMessage);
   static StartResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
   $core.bool get status => $_getBF(0);
   @$pb.TagNumber(1)
-  set status($core.bool v) { $_setBool(0, v); }
+  set status($core.bool value) => $_setBool(0, value);
   @$pb.TagNumber(1)
   $core.bool hasStatus() => $_has(0);
   @$pb.TagNumber(1)
-  void clearStatus() => clearField(1);
+  void clearStatus() => $_clearField(1);
 
   @$pb.TagNumber(2)
   $core.String get message => $_getSZ(1);
   @$pb.TagNumber(2)
-  set message($core.String v) { $_setString(1, v); }
+  set message($core.String value) => $_setString(1, value);
   @$pb.TagNumber(2)
   $core.bool hasMessage() => $_has(1);
   @$pb.TagNumber(2)
-  void clearMessage() => clearField(2);
+  void clearMessage() => $_clearField(2);
 }
 
 class ListRequest extends $pb.GeneratedMessage {
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(const $core.bool.fromEnvironment('protobuf.omit_message_names') ? '' : 'ListRequest', package: const $pb.PackageName(const $core.bool.fromEnvironment('protobuf.omit_message_names') ? '' : 'automotivegradelinux'), createEmptyInstance: create)
-    ..hasRequiredFields = false
-  ;
+  factory ListRequest() => ListRequest._();
 
-  ListRequest._() : super();
-  factory ListRequest() => create();
-  factory ListRequest.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory ListRequest.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
-  'Will be removed in next major version')
-  ListRequest clone() => ListRequest()..mergeFromMessage(this);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
-  'Will be removed in next major version')
-  ListRequest copyWith(void Function(ListRequest) updates) => super.copyWith((message) => updates(message as ListRequest)) as ListRequest; // ignore: deprecated_member_use
+  ListRequest._();
+
+  factory ListRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListRequest()..mergeFromBuffer(data, registry);
+  factory ListRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'automotivegradelinux'),
+      createEmptyInstance: ListRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListRequest copyWith(void Function(ListRequest) updates) =>
+      super.copyWith((message) => updates(message as ListRequest))
+          as ListRequest;
+
+  @$core.override
   $pb.BuilderInfo get info_ => _i;
+
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListRequest() / ListRequest.new instead')
   static ListRequest create() => ListRequest._();
-  ListRequest createEmptyInstance() => create();
-  static $pb.PbList<ListRequest> createRepeated() => $pb.PbList<ListRequest>();
+  static $pb.GeneratedMessage $_createMessage() => ListRequest._();
+  @$core.override
+  ListRequest createEmptyInstance() => ListRequest._();
   @$core.pragma('dart2js:noInline')
-  static ListRequest getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ListRequest>(create);
+  static ListRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ListRequest>(
+          ListRequest.$_createMessage);
   static ListRequest? _defaultInstance;
 }
 
 class ListResponse extends $pb.GeneratedMessage {
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(const $core.bool.fromEnvironment('protobuf.omit_message_names') ? '' : 'ListResponse', package: const $pb.PackageName(const $core.bool.fromEnvironment('protobuf.omit_message_names') ? '' : 'automotivegradelinux'), createEmptyInstance: create)
-    ..pc<AppInfo>(1, const $core.bool.fromEnvironment('protobuf.omit_field_names') ? '' : 'apps', $pb.PbFieldType.PM, subBuilder: AppInfo.create)
-    ..hasRequiredFields = false
-  ;
-
-  ListResponse._() : super();
   factory ListResponse({
     $core.Iterable<AppInfo>? apps,
   }) {
-    final _result = create();
-    if (apps != null) {
-      _result.apps.addAll(apps);
-    }
-    return _result;
+    final result = ListResponse._();
+    if (apps != null) result.apps.addAll(apps);
+    return result;
   }
-  factory ListResponse.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory ListResponse.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
-  'Will be removed in next major version')
-  ListResponse clone() => ListResponse()..mergeFromMessage(this);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
-  'Will be removed in next major version')
-  ListResponse copyWith(void Function(ListResponse) updates) => super.copyWith((message) => updates(message as ListResponse)) as ListResponse; // ignore: deprecated_member_use
+
+  ListResponse._();
+
+  factory ListResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListResponse()..mergeFromBuffer(data, registry);
+  factory ListResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      ListResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'ListResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'automotivegradelinux'),
+      createEmptyInstance: ListResponse.$_createMessage)
+    ..pPM<AppInfo>(1, _omitFieldNames ? '' : 'apps',
+        subBuilder: AppInfo.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  ListResponse copyWith(void Function(ListResponse) updates) =>
+      super.copyWith((message) => updates(message as ListResponse))
+          as ListResponse;
+
+  @$core.override
   $pb.BuilderInfo get info_ => _i;
+
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use ListResponse() / ListResponse.new instead')
   static ListResponse create() => ListResponse._();
-  ListResponse createEmptyInstance() => create();
-  static $pb.PbList<ListResponse> createRepeated() => $pb.PbList<ListResponse>();
+  static $pb.GeneratedMessage $_createMessage() => ListResponse._();
+  @$core.override
+  ListResponse createEmptyInstance() => ListResponse._();
   @$core.pragma('dart2js:noInline')
-  static ListResponse getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ListResponse>(create);
+  static ListResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<ListResponse>(
+          ListResponse.$_createMessage);
   static ListResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $core.List<AppInfo> get apps => $_getList(0);
+  $pb.PbList<AppInfo> get apps => $_getList(0);
 }
 
 class AppInfo extends $pb.GeneratedMessage {
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(const $core.bool.fromEnvironment('protobuf.omit_message_names') ? '' : 'AppInfo', package: const $pb.PackageName(const $core.bool.fromEnvironment('protobuf.omit_message_names') ? '' : 'automotivegradelinux'), createEmptyInstance: create)
-    ..aOS(1, const $core.bool.fromEnvironment('protobuf.omit_field_names') ? '' : 'id')
-    ..aOS(2, const $core.bool.fromEnvironment('protobuf.omit_field_names') ? '' : 'name')
-    ..aOS(3, const $core.bool.fromEnvironment('protobuf.omit_field_names') ? '' : 'iconPath')
-    ..hasRequiredFields = false
-  ;
-
-  AppInfo._() : super();
   factory AppInfo({
     $core.String? id,
     $core.String? name,
     $core.String? iconPath,
   }) {
-    final _result = create();
-    if (id != null) {
-      _result.id = id;
-    }
-    if (name != null) {
-      _result.name = name;
-    }
-    if (iconPath != null) {
-      _result.iconPath = iconPath;
-    }
-    return _result;
+    final result = AppInfo._();
+    if (id != null) result.id = id;
+    if (name != null) result.name = name;
+    if (iconPath != null) result.iconPath = iconPath;
+    return result;
   }
-  factory AppInfo.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory AppInfo.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
-  'Will be removed in next major version')
-  AppInfo clone() => AppInfo()..mergeFromMessage(this);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
-  'Will be removed in next major version')
-  AppInfo copyWith(void Function(AppInfo) updates) => super.copyWith((message) => updates(message as AppInfo)) as AppInfo; // ignore: deprecated_member_use
+
+  AppInfo._();
+
+  factory AppInfo.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AppInfo()..mergeFromBuffer(data, registry);
+  factory AppInfo.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AppInfo()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AppInfo',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'automotivegradelinux'),
+      createEmptyInstance: AppInfo.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aOS(2, _omitFieldNames ? '' : 'name')
+    ..aOS(3, _omitFieldNames ? '' : 'iconPath')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AppInfo clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AppInfo copyWith(void Function(AppInfo) updates) =>
+      super.copyWith((message) => updates(message as AppInfo)) as AppInfo;
+
+  @$core.override
   $pb.BuilderInfo get info_ => _i;
+
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AppInfo() / AppInfo.new instead')
   static AppInfo create() => AppInfo._();
-  AppInfo createEmptyInstance() => create();
-  static $pb.PbList<AppInfo> createRepeated() => $pb.PbList<AppInfo>();
+  static $pb.GeneratedMessage $_createMessage() => AppInfo._();
+  @$core.override
+  AppInfo createEmptyInstance() => AppInfo._();
   @$core.pragma('dart2js:noInline')
-  static AppInfo getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AppInfo>(create);
+  static AppInfo getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AppInfo>(AppInfo.$_createMessage);
   static AppInfo? _defaultInstance;
 
   @$pb.TagNumber(1)
   $core.String get id => $_getSZ(0);
   @$pb.TagNumber(1)
-  set id($core.String v) { $_setString(0, v); }
+  set id($core.String value) => $_setString(0, value);
   @$pb.TagNumber(1)
   $core.bool hasId() => $_has(0);
   @$pb.TagNumber(1)
-  void clearId() => clearField(1);
+  void clearId() => $_clearField(1);
 
   @$pb.TagNumber(2)
   $core.String get name => $_getSZ(1);
   @$pb.TagNumber(2)
-  set name($core.String v) { $_setString(1, v); }
+  set name($core.String value) => $_setString(1, value);
   @$pb.TagNumber(2)
   $core.bool hasName() => $_has(1);
   @$pb.TagNumber(2)
-  void clearName() => clearField(2);
+  void clearName() => $_clearField(2);
 
   @$pb.TagNumber(3)
   $core.String get iconPath => $_getSZ(2);
   @$pb.TagNumber(3)
-  set iconPath($core.String v) { $_setString(2, v); }
+  set iconPath($core.String value) => $_setString(2, value);
   @$pb.TagNumber(3)
   $core.bool hasIconPath() => $_has(2);
   @$pb.TagNumber(3)
-  void clearIconPath() => clearField(3);
+  void clearIconPath() => $_clearField(3);
 }
 
 class StatusRequest extends $pb.GeneratedMessage {
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(const $core.bool.fromEnvironment('protobuf.omit_message_names') ? '' : 'StatusRequest', package: const $pb.PackageName(const $core.bool.fromEnvironment('protobuf.omit_message_names') ? '' : 'automotivegradelinux'), createEmptyInstance: create)
-    ..hasRequiredFields = false
-  ;
+  factory StatusRequest() => StatusRequest._();
 
-  StatusRequest._() : super();
-  factory StatusRequest() => create();
-  factory StatusRequest.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory StatusRequest.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
-  'Will be removed in next major version')
-  StatusRequest clone() => StatusRequest()..mergeFromMessage(this);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
-  'Will be removed in next major version')
-  StatusRequest copyWith(void Function(StatusRequest) updates) => super.copyWith((message) => updates(message as StatusRequest)) as StatusRequest; // ignore: deprecated_member_use
+  StatusRequest._();
+
+  factory StatusRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StatusRequest()..mergeFromBuffer(data, registry);
+  factory StatusRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StatusRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'StatusRequest',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'automotivegradelinux'),
+      createEmptyInstance: StatusRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StatusRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StatusRequest copyWith(void Function(StatusRequest) updates) =>
+      super.copyWith((message) => updates(message as StatusRequest))
+          as StatusRequest;
+
+  @$core.override
   $pb.BuilderInfo get info_ => _i;
+
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use StatusRequest() / StatusRequest.new instead')
   static StatusRequest create() => StatusRequest._();
-  StatusRequest createEmptyInstance() => create();
-  static $pb.PbList<StatusRequest> createRepeated() => $pb.PbList<StatusRequest>();
+  static $pb.GeneratedMessage $_createMessage() => StatusRequest._();
+  @$core.override
+  StatusRequest createEmptyInstance() => StatusRequest._();
   @$core.pragma('dart2js:noInline')
-  static StatusRequest getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<StatusRequest>(create);
+  static StatusRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<StatusRequest>(
+          StatusRequest.$_createMessage);
   static StatusRequest? _defaultInstance;
 }
 
 class AppStatus extends $pb.GeneratedMessage {
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(const $core.bool.fromEnvironment('protobuf.omit_message_names') ? '' : 'AppStatus', package: const $pb.PackageName(const $core.bool.fromEnvironment('protobuf.omit_message_names') ? '' : 'automotivegradelinux'), createEmptyInstance: create)
-    ..aOS(1, const $core.bool.fromEnvironment('protobuf.omit_field_names') ? '' : 'id')
-    ..aOS(2, const $core.bool.fromEnvironment('protobuf.omit_field_names') ? '' : 'status')
-    ..hasRequiredFields = false
-  ;
-
-  AppStatus._() : super();
   factory AppStatus({
     $core.String? id,
     $core.String? status,
   }) {
-    final _result = create();
-    if (id != null) {
-      _result.id = id;
-    }
-    if (status != null) {
-      _result.status = status;
-    }
-    return _result;
+    final result = AppStatus._();
+    if (id != null) result.id = id;
+    if (status != null) result.status = status;
+    return result;
   }
-  factory AppStatus.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory AppStatus.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
-  'Will be removed in next major version')
-  AppStatus clone() => AppStatus()..mergeFromMessage(this);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
-  'Will be removed in next major version')
-  AppStatus copyWith(void Function(AppStatus) updates) => super.copyWith((message) => updates(message as AppStatus)) as AppStatus; // ignore: deprecated_member_use
+
+  AppStatus._();
+
+  factory AppStatus.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AppStatus()..mergeFromBuffer(data, registry);
+  factory AppStatus.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      AppStatus()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'AppStatus',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'automotivegradelinux'),
+      createEmptyInstance: AppStatus.$_createMessage)
+    ..aOS(1, _omitFieldNames ? '' : 'id')
+    ..aOS(2, _omitFieldNames ? '' : 'status')
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AppStatus clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  AppStatus copyWith(void Function(AppStatus) updates) =>
+      super.copyWith((message) => updates(message as AppStatus)) as AppStatus;
+
+  @$core.override
   $pb.BuilderInfo get info_ => _i;
+
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use AppStatus() / AppStatus.new instead')
   static AppStatus create() => AppStatus._();
-  AppStatus createEmptyInstance() => create();
-  static $pb.PbList<AppStatus> createRepeated() => $pb.PbList<AppStatus>();
+  static $pb.GeneratedMessage $_createMessage() => AppStatus._();
+  @$core.override
+  AppStatus createEmptyInstance() => AppStatus._();
   @$core.pragma('dart2js:noInline')
-  static AppStatus getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<AppStatus>(create);
+  static AppStatus getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<AppStatus>(AppStatus.$_createMessage);
   static AppStatus? _defaultInstance;
 
   @$pb.TagNumber(1)
   $core.String get id => $_getSZ(0);
   @$pb.TagNumber(1)
-  set id($core.String v) { $_setString(0, v); }
+  set id($core.String value) => $_setString(0, value);
   @$pb.TagNumber(1)
   $core.bool hasId() => $_has(0);
   @$pb.TagNumber(1)
-  void clearId() => clearField(1);
+  void clearId() => $_clearField(1);
 
   @$pb.TagNumber(2)
   $core.String get status => $_getSZ(1);
   @$pb.TagNumber(2)
-  set status($core.String v) { $_setString(1, v); }
+  set status($core.String value) => $_setString(1, value);
   @$pb.TagNumber(2)
   $core.bool hasStatus() => $_has(1);
   @$pb.TagNumber(2)
-  void clearStatus() => clearField(2);
+  void clearStatus() => $_clearField(2);
 }
 
+/// Future-proofing for e.g. potentially signaling a list refresh
 class LauncherStatus extends $pb.GeneratedMessage {
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(const $core.bool.fromEnvironment('protobuf.omit_message_names') ? '' : 'LauncherStatus', package: const $pb.PackageName(const $core.bool.fromEnvironment('protobuf.omit_message_names') ? '' : 'automotivegradelinux'), createEmptyInstance: create)
-    ..hasRequiredFields = false
-  ;
+  factory LauncherStatus() => LauncherStatus._();
 
-  LauncherStatus._() : super();
-  factory LauncherStatus() => create();
-  factory LauncherStatus.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory LauncherStatus.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
-  'Will be removed in next major version')
-  LauncherStatus clone() => LauncherStatus()..mergeFromMessage(this);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
-  'Will be removed in next major version')
-  LauncherStatus copyWith(void Function(LauncherStatus) updates) => super.copyWith((message) => updates(message as LauncherStatus)) as LauncherStatus; // ignore: deprecated_member_use
+  LauncherStatus._();
+
+  factory LauncherStatus.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LauncherStatus()..mergeFromBuffer(data, registry);
+  factory LauncherStatus.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      LauncherStatus()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'LauncherStatus',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'automotivegradelinux'),
+      createEmptyInstance: LauncherStatus.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LauncherStatus clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  LauncherStatus copyWith(void Function(LauncherStatus) updates) =>
+      super.copyWith((message) => updates(message as LauncherStatus))
+          as LauncherStatus;
+
+  @$core.override
   $pb.BuilderInfo get info_ => _i;
+
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use LauncherStatus() / LauncherStatus.new instead')
   static LauncherStatus create() => LauncherStatus._();
-  LauncherStatus createEmptyInstance() => create();
-  static $pb.PbList<LauncherStatus> createRepeated() => $pb.PbList<LauncherStatus>();
+  static $pb.GeneratedMessage $_createMessage() => LauncherStatus._();
+  @$core.override
+  LauncherStatus createEmptyInstance() => LauncherStatus._();
   @$core.pragma('dart2js:noInline')
-  static LauncherStatus getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<LauncherStatus>(create);
+  static LauncherStatus getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<LauncherStatus>(
+          LauncherStatus.$_createMessage);
   static LauncherStatus? _defaultInstance;
 }
 
-enum StatusResponse_Status {
-  app, 
-  launcher, 
-  notSet
-}
+enum StatusResponse_Status { app, launcher, notSet }
 
 class StatusResponse extends $pb.GeneratedMessage {
-  static const $core.Map<$core.int, StatusResponse_Status> _StatusResponse_StatusByTag = {
-    1 : StatusResponse_Status.app,
-    2 : StatusResponse_Status.launcher,
-    0 : StatusResponse_Status.notSet
-  };
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(const $core.bool.fromEnvironment('protobuf.omit_message_names') ? '' : 'StatusResponse', package: const $pb.PackageName(const $core.bool.fromEnvironment('protobuf.omit_message_names') ? '' : 'automotivegradelinux'), createEmptyInstance: create)
-    ..oo(0, [1, 2])
-    ..aOM<AppStatus>(1, const $core.bool.fromEnvironment('protobuf.omit_field_names') ? '' : 'app', subBuilder: AppStatus.create)
-    ..aOM<LauncherStatus>(2, const $core.bool.fromEnvironment('protobuf.omit_field_names') ? '' : 'launcher', subBuilder: LauncherStatus.create)
-    ..hasRequiredFields = false
-  ;
-
-  StatusResponse._() : super();
   factory StatusResponse({
     AppStatus? app,
     LauncherStatus? launcher,
   }) {
-    final _result = create();
-    if (app != null) {
-      _result.app = app;
-    }
-    if (launcher != null) {
-      _result.launcher = launcher;
-    }
-    return _result;
+    final result = StatusResponse._();
+    if (app != null) result.app = app;
+    if (launcher != null) result.launcher = launcher;
+    return result;
   }
-  factory StatusResponse.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory StatusResponse.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
-  'Will be removed in next major version')
-  StatusResponse clone() => StatusResponse()..mergeFromMessage(this);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
-  'Will be removed in next major version')
-  StatusResponse copyWith(void Function(StatusResponse) updates) => super.copyWith((message) => updates(message as StatusResponse)) as StatusResponse; // ignore: deprecated_member_use
+
+  StatusResponse._();
+
+  factory StatusResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StatusResponse()..mergeFromBuffer(data, registry);
+  factory StatusResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      StatusResponse()..mergeFromJson(json, registry);
+
+  static const $core.Map<$core.int, StatusResponse_Status>
+      _StatusResponse_StatusByTag = {
+    1: StatusResponse_Status.app,
+    2: StatusResponse_Status.launcher,
+    0: StatusResponse_Status.notSet
+  };
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'StatusResponse',
+      package: const $pb.PackageName(
+          _omitMessageNames ? '' : 'automotivegradelinux'),
+      createEmptyInstance: StatusResponse.$_createMessage)
+    ..oo(0, [1, 2])
+    ..aOM<AppStatus>(1, _omitFieldNames ? '' : 'app',
+        subBuilder: AppStatus.$_createMessage)
+    ..aOM<LauncherStatus>(2, _omitFieldNames ? '' : 'launcher',
+        subBuilder: LauncherStatus.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StatusResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  StatusResponse copyWith(void Function(StatusResponse) updates) =>
+      super.copyWith((message) => updates(message as StatusResponse))
+          as StatusResponse;
+
+  @$core.override
   $pb.BuilderInfo get info_ => _i;
+
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use StatusResponse() / StatusResponse.new instead')
   static StatusResponse create() => StatusResponse._();
-  StatusResponse createEmptyInstance() => create();
-  static $pb.PbList<StatusResponse> createRepeated() => $pb.PbList<StatusResponse>();
+  static $pb.GeneratedMessage $_createMessage() => StatusResponse._();
+  @$core.override
+  StatusResponse createEmptyInstance() => StatusResponse._();
   @$core.pragma('dart2js:noInline')
-  static StatusResponse getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<StatusResponse>(create);
+  static StatusResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<StatusResponse>(
+          StatusResponse.$_createMessage);
   static StatusResponse? _defaultInstance;
 
-  StatusResponse_Status whichStatus() => _StatusResponse_StatusByTag[$_whichOneof(0)]!;
-  void clearStatus() => clearField($_whichOneof(0));
+  @$pb.TagNumber(1)
+  @$pb.TagNumber(2)
+  StatusResponse_Status whichStatus() =>
+      _StatusResponse_StatusByTag[$_whichOneof(0)]!;
+  @$pb.TagNumber(1)
+  @$pb.TagNumber(2)
+  void clearStatus() => $_clearField($_whichOneof(0));
 
   @$pb.TagNumber(1)
   AppStatus get app => $_getN(0);
   @$pb.TagNumber(1)
-  set app(AppStatus v) { setField(1, v); }
+  set app(AppStatus value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasApp() => $_has(0);
   @$pb.TagNumber(1)
-  void clearApp() => clearField(1);
+  void clearApp() => $_clearField(1);
   @$pb.TagNumber(1)
   AppStatus ensureApp() => $_ensure(0);
 
   @$pb.TagNumber(2)
   LauncherStatus get launcher => $_getN(1);
   @$pb.TagNumber(2)
-  set launcher(LauncherStatus v) { setField(2, v); }
+  set launcher(LauncherStatus value) => $_setField(2, value);
   @$pb.TagNumber(2)
   $core.bool hasLauncher() => $_has(1);
   @$pb.TagNumber(2)
-  void clearLauncher() => clearField(2);
+  void clearLauncher() => $_clearField(2);
   @$pb.TagNumber(2)
   LauncherStatus ensureLauncher() => $_ensure(1);
 }
 
+const $core.bool _omitFieldNames =
+    $core.bool.fromEnvironment('protobuf.omit_field_names');
+const $core.bool _omitMessageNames =
+    $core.bool.fromEnvironment('protobuf.omit_message_names');

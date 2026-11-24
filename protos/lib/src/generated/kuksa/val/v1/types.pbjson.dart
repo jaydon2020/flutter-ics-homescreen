@@ -1,13 +1,15 @@
+// This is a generated file - do not edit.
 //
-//  Generated code. Do not modify.
-//  source: kuksa/val/v1/types.proto
-//
-// @dart = 2.12
+// Generated from kuksa/val/v1/types.proto.
+
+// @dart = 3.3
 
 // ignore_for_file: annotate_overrides, camel_case_types, comment_references
-// ignore_for_file: constant_identifier_names, library_prefixes
-// ignore_for_file: non_constant_identifier_names, prefer_final_fields
-// ignore_for_file: unnecessary_import, unnecessary_this, unused_import
+// ignore_for_file: constant_identifier_names
+// ignore_for_file: curly_braces_in_flow_control_structures
+// ignore_for_file: deprecated_member_use_from_same_package, library_prefixes
+// ignore_for_file: non_constant_identifier_names, prefer_relative_imports
+// ignore_for_file: unused_import
 
 import 'dart:convert' as $convert;
 import 'dart:core' as $core;
@@ -137,9 +139,30 @@ const DataEntry$json = {
   '1': 'DataEntry',
   '2': [
     {'1': 'path', '3': 1, '4': 1, '5': 9, '10': 'path'},
-    {'1': 'value', '3': 2, '4': 1, '5': 11, '6': '.kuksa.val.v1.Datapoint', '10': 'value'},
-    {'1': 'actuator_target', '3': 3, '4': 1, '5': 11, '6': '.kuksa.val.v1.Datapoint', '10': 'actuatorTarget'},
-    {'1': 'metadata', '3': 10, '4': 1, '5': 11, '6': '.kuksa.val.v1.Metadata', '10': 'metadata'},
+    {
+      '1': 'value',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.Datapoint',
+      '10': 'value'
+    },
+    {
+      '1': 'actuator_target',
+      '3': 3,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.Datapoint',
+      '10': 'actuatorTarget'
+    },
+    {
+      '1': 'metadata',
+      '3': 10,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.Metadata',
+      '10': 'metadata'
+    },
   ],
 };
 
@@ -154,7 +177,14 @@ final $typed_data.Uint8List dataEntryDescriptor = $convert.base64Decode(
 const Datapoint$json = {
   '1': 'Datapoint',
   '2': [
-    {'1': 'timestamp', '3': 1, '4': 1, '5': 11, '6': '.google.protobuf.Timestamp', '10': 'timestamp'},
+    {
+      '1': 'timestamp',
+      '3': 1,
+      '4': 1,
+      '5': 11,
+      '6': '.google.protobuf.Timestamp',
+      '10': 'timestamp'
+    },
     {'1': 'string', '3': 11, '4': 1, '5': 9, '9': 0, '10': 'string'},
     {'1': 'bool', '3': 12, '4': 1, '5': 8, '9': 0, '10': 'bool'},
     {'1': 'int32', '3': 13, '4': 1, '5': 17, '9': 0, '10': 'int32'},
@@ -163,14 +193,78 @@ const Datapoint$json = {
     {'1': 'uint64', '3': 16, '4': 1, '5': 4, '9': 0, '10': 'uint64'},
     {'1': 'float', '3': 17, '4': 1, '5': 2, '9': 0, '10': 'float'},
     {'1': 'double', '3': 18, '4': 1, '5': 1, '9': 0, '10': 'double'},
-    {'1': 'string_array', '3': 21, '4': 1, '5': 11, '6': '.kuksa.val.v1.StringArray', '9': 0, '10': 'stringArray'},
-    {'1': 'bool_array', '3': 22, '4': 1, '5': 11, '6': '.kuksa.val.v1.BoolArray', '9': 0, '10': 'boolArray'},
-    {'1': 'int32_array', '3': 23, '4': 1, '5': 11, '6': '.kuksa.val.v1.Int32Array', '9': 0, '10': 'int32Array'},
-    {'1': 'int64_array', '3': 24, '4': 1, '5': 11, '6': '.kuksa.val.v1.Int64Array', '9': 0, '10': 'int64Array'},
-    {'1': 'uint32_array', '3': 25, '4': 1, '5': 11, '6': '.kuksa.val.v1.Uint32Array', '9': 0, '10': 'uint32Array'},
-    {'1': 'uint64_array', '3': 26, '4': 1, '5': 11, '6': '.kuksa.val.v1.Uint64Array', '9': 0, '10': 'uint64Array'},
-    {'1': 'float_array', '3': 27, '4': 1, '5': 11, '6': '.kuksa.val.v1.FloatArray', '9': 0, '10': 'floatArray'},
-    {'1': 'double_array', '3': 28, '4': 1, '5': 11, '6': '.kuksa.val.v1.DoubleArray', '9': 0, '10': 'doubleArray'},
+    {
+      '1': 'string_array',
+      '3': 21,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.StringArray',
+      '9': 0,
+      '10': 'stringArray'
+    },
+    {
+      '1': 'bool_array',
+      '3': 22,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.BoolArray',
+      '9': 0,
+      '10': 'boolArray'
+    },
+    {
+      '1': 'int32_array',
+      '3': 23,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.Int32Array',
+      '9': 0,
+      '10': 'int32Array'
+    },
+    {
+      '1': 'int64_array',
+      '3': 24,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.Int64Array',
+      '9': 0,
+      '10': 'int64Array'
+    },
+    {
+      '1': 'uint32_array',
+      '3': 25,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.Uint32Array',
+      '9': 0,
+      '10': 'uint32Array'
+    },
+    {
+      '1': 'uint64_array',
+      '3': 26,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.Uint64Array',
+      '9': 0,
+      '10': 'uint64Array'
+    },
+    {
+      '1': 'float_array',
+      '3': 27,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.FloatArray',
+      '9': 0,
+      '10': 'floatArray'
+    },
+    {
+      '1': 'double_array',
+      '3': 28,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.DoubleArray',
+      '9': 0,
+      '10': 'doubleArray'
+    },
   ],
   '8': [
     {'1': 'value'},
@@ -198,16 +292,85 @@ final $typed_data.Uint8List datapointDescriptor = $convert.base64Decode(
 const Metadata$json = {
   '1': 'Metadata',
   '2': [
-    {'1': 'data_type', '3': 11, '4': 1, '5': 14, '6': '.kuksa.val.v1.DataType', '10': 'dataType'},
-    {'1': 'entry_type', '3': 12, '4': 1, '5': 14, '6': '.kuksa.val.v1.EntryType', '10': 'entryType'},
-    {'1': 'description', '3': 13, '4': 1, '5': 9, '9': 1, '10': 'description', '17': true},
-    {'1': 'comment', '3': 14, '4': 1, '5': 9, '9': 2, '10': 'comment', '17': true},
-    {'1': 'deprecation', '3': 15, '4': 1, '5': 9, '9': 3, '10': 'deprecation', '17': true},
+    {
+      '1': 'data_type',
+      '3': 11,
+      '4': 1,
+      '5': 14,
+      '6': '.kuksa.val.v1.DataType',
+      '10': 'dataType'
+    },
+    {
+      '1': 'entry_type',
+      '3': 12,
+      '4': 1,
+      '5': 14,
+      '6': '.kuksa.val.v1.EntryType',
+      '10': 'entryType'
+    },
+    {
+      '1': 'description',
+      '3': 13,
+      '4': 1,
+      '5': 9,
+      '9': 1,
+      '10': 'description',
+      '17': true
+    },
+    {
+      '1': 'comment',
+      '3': 14,
+      '4': 1,
+      '5': 9,
+      '9': 2,
+      '10': 'comment',
+      '17': true
+    },
+    {
+      '1': 'deprecation',
+      '3': 15,
+      '4': 1,
+      '5': 9,
+      '9': 3,
+      '10': 'deprecation',
+      '17': true
+    },
     {'1': 'unit', '3': 16, '4': 1, '5': 9, '9': 4, '10': 'unit', '17': true},
-    {'1': 'value_restriction', '3': 17, '4': 1, '5': 11, '6': '.kuksa.val.v1.ValueRestriction', '10': 'valueRestriction'},
-    {'1': 'actuator', '3': 20, '4': 1, '5': 11, '6': '.kuksa.val.v1.Actuator', '9': 0, '10': 'actuator'},
-    {'1': 'sensor', '3': 30, '4': 1, '5': 11, '6': '.kuksa.val.v1.Sensor', '9': 0, '10': 'sensor'},
-    {'1': 'attribute', '3': 40, '4': 1, '5': 11, '6': '.kuksa.val.v1.Attribute', '9': 0, '10': 'attribute'},
+    {
+      '1': 'value_restriction',
+      '3': 17,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.ValueRestriction',
+      '10': 'valueRestriction'
+    },
+    {
+      '1': 'actuator',
+      '3': 20,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.Actuator',
+      '9': 0,
+      '10': 'actuator'
+    },
+    {
+      '1': 'sensor',
+      '3': 30,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.Sensor',
+      '9': 0,
+      '10': 'sensor'
+    },
+    {
+      '1': 'attribute',
+      '3': 40,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.Attribute',
+      '9': 0,
+      '10': 'attribute'
+    },
   ],
   '8': [
     {'1': 'entry_specific'},
@@ -238,8 +401,8 @@ const Actuator$json = {
 };
 
 /// Descriptor for `Actuator`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List actuatorDescriptor = $convert.base64Decode(
-    'CghBY3R1YXRvcg==');
+final $typed_data.Uint8List actuatorDescriptor =
+    $convert.base64Decode('CghBY3R1YXRvcg==');
 
 @$core.Deprecated('Use sensorDescriptor instead')
 const Sensor$json = {
@@ -247,8 +410,8 @@ const Sensor$json = {
 };
 
 /// Descriptor for `Sensor`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List sensorDescriptor = $convert.base64Decode(
-    'CgZTZW5zb3I=');
+final $typed_data.Uint8List sensorDescriptor =
+    $convert.base64Decode('CgZTZW5zb3I=');
 
 @$core.Deprecated('Use attributeDescriptor instead')
 const Attribute$json = {
@@ -256,17 +419,49 @@ const Attribute$json = {
 };
 
 /// Descriptor for `Attribute`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List attributeDescriptor = $convert.base64Decode(
-    'CglBdHRyaWJ1dGU=');
+final $typed_data.Uint8List attributeDescriptor =
+    $convert.base64Decode('CglBdHRyaWJ1dGU=');
 
 @$core.Deprecated('Use valueRestrictionDescriptor instead')
 const ValueRestriction$json = {
   '1': 'ValueRestriction',
   '2': [
-    {'1': 'string', '3': 21, '4': 1, '5': 11, '6': '.kuksa.val.v1.ValueRestrictionString', '9': 0, '10': 'string'},
-    {'1': 'signed', '3': 22, '4': 1, '5': 11, '6': '.kuksa.val.v1.ValueRestrictionInt', '9': 0, '10': 'signed'},
-    {'1': 'unsigned', '3': 23, '4': 1, '5': 11, '6': '.kuksa.val.v1.ValueRestrictionUint', '9': 0, '10': 'unsigned'},
-    {'1': 'floating_point', '3': 24, '4': 1, '5': 11, '6': '.kuksa.val.v1.ValueRestrictionFloat', '9': 0, '10': 'floatingPoint'},
+    {
+      '1': 'string',
+      '3': 21,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.ValueRestrictionString',
+      '9': 0,
+      '10': 'string'
+    },
+    {
+      '1': 'signed',
+      '3': 22,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.ValueRestrictionInt',
+      '9': 0,
+      '10': 'signed'
+    },
+    {
+      '1': 'unsigned',
+      '3': 23,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.ValueRestrictionUint',
+      '9': 0,
+      '10': 'unsigned'
+    },
+    {
+      '1': 'floating_point',
+      '3': 24,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.ValueRestrictionFloat',
+      '9': 0,
+      '10': 'floatingPoint'
+    },
   ],
   '8': [
     {'1': 'type'},
@@ -351,9 +546,10 @@ const ValueRestrictionString$json = {
 };
 
 /// Descriptor for `ValueRestrictionString`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List valueRestrictionStringDescriptor = $convert.base64Decode(
-    'ChZWYWx1ZVJlc3RyaWN0aW9uU3RyaW5nEiUKDmFsbG93ZWRfdmFsdWVzGAMgAygJUg1hbGxvd2'
-    'VkVmFsdWVz');
+final $typed_data.Uint8List valueRestrictionStringDescriptor =
+    $convert.base64Decode(
+        'ChZWYWx1ZVJlc3RyaWN0aW9uU3RyaW5nEiUKDmFsbG93ZWRfdmFsdWVzGAMgAygJUg1hbGxvd2'
+        'VkVmFsdWVz');
 
 @$core.Deprecated('Use errorDescriptor instead')
 const Error$json = {
@@ -375,7 +571,14 @@ const DataEntryError$json = {
   '1': 'DataEntryError',
   '2': [
     {'1': 'path', '3': 1, '4': 1, '5': 9, '10': 'path'},
-    {'1': 'error', '3': 2, '4': 1, '5': 11, '6': '.kuksa.val.v1.Error', '10': 'error'},
+    {
+      '1': 'error',
+      '3': 2,
+      '4': 1,
+      '5': 11,
+      '6': '.kuksa.val.v1.Error',
+      '10': 'error'
+    },
   ],
 };
 
@@ -393,8 +596,8 @@ const StringArray$json = {
 };
 
 /// Descriptor for `StringArray`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List stringArrayDescriptor = $convert.base64Decode(
-    'CgtTdHJpbmdBcnJheRIWCgZ2YWx1ZXMYASADKAlSBnZhbHVlcw==');
+final $typed_data.Uint8List stringArrayDescriptor = $convert
+    .base64Decode('CgtTdHJpbmdBcnJheRIWCgZ2YWx1ZXMYASADKAlSBnZhbHVlcw==');
 
 @$core.Deprecated('Use boolArrayDescriptor instead')
 const BoolArray$json = {
@@ -405,8 +608,8 @@ const BoolArray$json = {
 };
 
 /// Descriptor for `BoolArray`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List boolArrayDescriptor = $convert.base64Decode(
-    'CglCb29sQXJyYXkSFgoGdmFsdWVzGAEgAygIUgZ2YWx1ZXM=');
+final $typed_data.Uint8List boolArrayDescriptor =
+    $convert.base64Decode('CglCb29sQXJyYXkSFgoGdmFsdWVzGAEgAygIUgZ2YWx1ZXM=');
 
 @$core.Deprecated('Use int32ArrayDescriptor instead')
 const Int32Array$json = {
@@ -417,8 +620,8 @@ const Int32Array$json = {
 };
 
 /// Descriptor for `Int32Array`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List int32ArrayDescriptor = $convert.base64Decode(
-    'CgpJbnQzMkFycmF5EhYKBnZhbHVlcxgBIAMoEVIGdmFsdWVz');
+final $typed_data.Uint8List int32ArrayDescriptor =
+    $convert.base64Decode('CgpJbnQzMkFycmF5EhYKBnZhbHVlcxgBIAMoEVIGdmFsdWVz');
 
 @$core.Deprecated('Use int64ArrayDescriptor instead')
 const Int64Array$json = {
@@ -429,8 +632,8 @@ const Int64Array$json = {
 };
 
 /// Descriptor for `Int64Array`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List int64ArrayDescriptor = $convert.base64Decode(
-    'CgpJbnQ2NEFycmF5EhYKBnZhbHVlcxgBIAMoElIGdmFsdWVz');
+final $typed_data.Uint8List int64ArrayDescriptor =
+    $convert.base64Decode('CgpJbnQ2NEFycmF5EhYKBnZhbHVlcxgBIAMoElIGdmFsdWVz');
 
 @$core.Deprecated('Use uint32ArrayDescriptor instead')
 const Uint32Array$json = {
@@ -441,8 +644,8 @@ const Uint32Array$json = {
 };
 
 /// Descriptor for `Uint32Array`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List uint32ArrayDescriptor = $convert.base64Decode(
-    'CgtVaW50MzJBcnJheRIWCgZ2YWx1ZXMYASADKA1SBnZhbHVlcw==');
+final $typed_data.Uint8List uint32ArrayDescriptor = $convert
+    .base64Decode('CgtVaW50MzJBcnJheRIWCgZ2YWx1ZXMYASADKA1SBnZhbHVlcw==');
 
 @$core.Deprecated('Use uint64ArrayDescriptor instead')
 const Uint64Array$json = {
@@ -453,8 +656,8 @@ const Uint64Array$json = {
 };
 
 /// Descriptor for `Uint64Array`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List uint64ArrayDescriptor = $convert.base64Decode(
-    'CgtVaW50NjRBcnJheRIWCgZ2YWx1ZXMYASADKARSBnZhbHVlcw==');
+final $typed_data.Uint8List uint64ArrayDescriptor = $convert
+    .base64Decode('CgtVaW50NjRBcnJheRIWCgZ2YWx1ZXMYASADKARSBnZhbHVlcw==');
 
 @$core.Deprecated('Use floatArrayDescriptor instead')
 const FloatArray$json = {
@@ -465,8 +668,8 @@ const FloatArray$json = {
 };
 
 /// Descriptor for `FloatArray`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List floatArrayDescriptor = $convert.base64Decode(
-    'CgpGbG9hdEFycmF5EhYKBnZhbHVlcxgBIAMoAlIGdmFsdWVz');
+final $typed_data.Uint8List floatArrayDescriptor =
+    $convert.base64Decode('CgpGbG9hdEFycmF5EhYKBnZhbHVlcxgBIAMoAlIGdmFsdWVz');
 
 @$core.Deprecated('Use doubleArrayDescriptor instead')
 const DoubleArray$json = {
@@ -477,6 +680,5 @@ const DoubleArray$json = {
 };
 
 /// Descriptor for `DoubleArray`. Decode as a `google.protobuf.DescriptorProto`.
-final $typed_data.Uint8List doubleArrayDescriptor = $convert.base64Decode(
-    'CgtEb3VibGVBcnJheRIWCgZ2YWx1ZXMYASADKAFSBnZhbHVlcw==');
-
+final $typed_data.Uint8List doubleArrayDescriptor = $convert
+    .base64Decode('CgtEb3VibGVBcnJheRIWCgZ2YWx1ZXMYASADKAFSBnZhbHVlcw==');

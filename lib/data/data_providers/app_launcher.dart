@@ -18,21 +18,24 @@ class AppLauncher {
   AppLauncher({required this.ref}) {
     aglShellChannel = ClientChannel('localhost',
         port: 14005,
-        options: const ChannelOptions(credentials: ChannelCredentials.insecure()));
+        options:
+            const ChannelOptions(credentials: ChannelCredentials.insecure()));
 
     aglShell = AglShellManagerServiceClient(aglShellChannel);
 
     appLauncherChannel = ClientChannel('localhost',
         port: 50052,
-        options: const ChannelOptions(credentials: ChannelCredentials.insecure()));
+        options:
+            const ChannelOptions(credentials: ChannelCredentials.insecure()));
     appLauncher = AppLauncherClient(appLauncherChannel);
   }
 
   run() async {
-    getAvailableOutputs();
     getAppList();
     handleAppLaunchEvents();
     handleAglShellStatusEvents();
+    handleAglShellOutputEvents();
+    setAppOutput();
   }
 
   handleAppLaunchEvents() async {
@@ -86,7 +89,32 @@ class AppLauncher {
     }
   }
 
-  getAvailableOutputs() async {
+  handleAglShellOutputEvents() async {
+    debugPrint("Listening for agl-compositor output events");
+    try {
+      var response = aglShell.appOutputs(AppOutputsRequest());
+      await for (var event in response) {
+        //debugPrint(
+        //    "Got compositor app output: ${event.appId} = ${event.outputName}");
+        if (event.appId == 'homescreen') {
+          debugPrint("Using output: ${event.outputName}");
+          appOutput = event.outputName;
+        }
+      }
+    } catch (e) {
+      debugPrint('$e');
+    }
+  }
+
+  setAppOutput() async {
+    String preferredOutput = ref.read(appConfigProvider).preferredOutput;
+    if (preferredOutput == "") {
+      // Query compositor to use our own output
+      getAppOutput('homescreen');
+      return;
+    }
+
+    // Check that preferred output exists
     try {
       var response = await aglShell.getOutputs(OutputRequest());
       availableOutputs = [];
@@ -97,17 +125,13 @@ class AppLauncher {
       //debugPrint('available outputs: $availableOutputs');
       if (availableOutputs.isEmpty) {
         debugPrint('No display outputs available!');
+      } else if (availableOutputs.contains(preferredOutput)) {
+        appOutput = preferredOutput;
+        debugPrint('Using output $appOutput');
       } else {
-        appOutput = availableOutputs[0];
-        String preferredOutput = ref.read(appConfigProvider).preferredOutput;
-        if (preferredOutput != "") {
-          if (availableOutputs.contains(preferredOutput)) {
-            appOutput = preferredOutput;
-          } else {
-            debugPrint('Preferred output $preferredOutput is not available!');
-          }
-        }
-        debugPrint('Using display output $appOutput');
+        debugPrint('Preferred output $preferredOutput is not available!');
+        // Fall back to asking the compositor for our output
+        getAppOutput('homescreen');
       }
     } catch (e) {
       debugPrint('$e');
@@ -123,7 +147,10 @@ class AppLauncher {
         debugPrint("$info");
         // Existing icons are currently not usable, so leave blank for now
         apps.add(AppLauncherInfo(
-            id: info.id, name: info.name, icon: info.iconPath, internal: false));
+            id: info.id,
+            name: info.name,
+            icon: info.iconPath,
+            internal: false));
       }
       apps.sort((a, b) => a.name.compareTo(b.name));
 
@@ -168,6 +195,11 @@ class AppLauncher {
 
   activateSelf() async {
     activateApp('homescreen');
+  }
+
+  getAppOutput(String id) async {
+    var req = GetAppOutputsRequest(appId: id);
+    aglShell.getAppOutputs(req);
   }
 
   activateApp(String id) async {

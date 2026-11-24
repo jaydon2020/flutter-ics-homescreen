@@ -1,92 +1,100 @@
+// This is a generated file - do not edit.
 //
-//  Generated code. Do not modify.
-//  source: kuksa/val/v1/val.proto
-//
-// @dart = 2.12
+// Generated from kuksa/val/v1/val.proto.
+
+// @dart = 3.3
 
 // ignore_for_file: annotate_overrides, camel_case_types, comment_references
-// ignore_for_file: constant_identifier_names, library_prefixes
-// ignore_for_file: non_constant_identifier_names, prefer_final_fields
-// ignore_for_file: unnecessary_import, unnecessary_this, unused_import
+// ignore_for_file: constant_identifier_names
+// ignore_for_file: curly_braces_in_flow_control_structures
+// ignore_for_file: deprecated_member_use_from_same_package, library_prefixes
+// ignore_for_file: non_constant_identifier_names, prefer_relative_imports
 
 import 'dart:core' as $core;
 
 import 'package:protobuf/protobuf.dart' as $pb;
 
-import 'types.pb.dart' as $2;
-import 'types.pbenum.dart' as $2;
+import 'types.pb.dart' as $1;
+
+export 'package:protobuf/protobuf.dart' show GeneratedMessageGenericExtensions;
 
 /// Define which data we want
 class EntryRequest extends $pb.GeneratedMessage {
   factory EntryRequest({
     $core.String? path,
-    $2.View? view,
-    $core.Iterable<$2.Field>? fields,
+    $1.View? view,
+    $core.Iterable<$1.Field>? fields,
   }) {
-    final $result = create();
-    if (path != null) {
-      $result.path = path;
-    }
-    if (view != null) {
-      $result.view = view;
-    }
-    if (fields != null) {
-      $result.fields.addAll(fields);
-    }
-    return $result;
+    final result = EntryRequest._();
+    if (path != null) result.path = path;
+    if (view != null) result.view = view;
+    if (fields != null) result.fields.addAll(fields);
+    return result;
   }
-  EntryRequest._() : super();
-  factory EntryRequest.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory EntryRequest.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'EntryRequest', package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'), createEmptyInstance: create)
+  EntryRequest._();
+
+  factory EntryRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EntryRequest()..mergeFromBuffer(data, registry);
+  factory EntryRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EntryRequest()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'EntryRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'),
+      createEmptyInstance: EntryRequest.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'path')
-    ..e<$2.View>(2, _omitFieldNames ? '' : 'view', $pb.PbFieldType.OE, defaultOrMaker: $2.View.VIEW_UNSPECIFIED, valueOf: $2.View.valueOf, enumValues: $2.View.values)
-    ..pc<$2.Field>(3, _omitFieldNames ? '' : 'fields', $pb.PbFieldType.KE, valueOf: $2.Field.valueOf, enumValues: $2.Field.values, defaultEnumValue: $2.Field.FIELD_UNSPECIFIED)
-    ..hasRequiredFields = false
-  ;
+    ..aE<$1.View>(2, _omitFieldNames ? '' : 'view', enumValues: $1.View.values)
+    ..pc<$1.Field>(3, _omitFieldNames ? '' : 'fields', $pb.PbFieldType.KE,
+        valueOf: $1.Field.valueOf,
+        enumValues: $1.Field.values,
+        defaultEnumValue: $1.Field.FIELD_UNSPECIFIED)
+    ..hasRequiredFields = false;
 
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
-  'Will be removed in next major version')
-  EntryRequest clone() => EntryRequest()..mergeFromMessage(this);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
-  'Will be removed in next major version')
-  EntryRequest copyWith(void Function(EntryRequest) updates) => super.copyWith((message) => updates(message as EntryRequest)) as EntryRequest;
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EntryRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EntryRequest copyWith(void Function(EntryRequest) updates) =>
+      super.copyWith((message) => updates(message as EntryRequest))
+          as EntryRequest;
 
+  @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use EntryRequest() / EntryRequest.new instead')
   static EntryRequest create() => EntryRequest._();
-  EntryRequest createEmptyInstance() => create();
-  static $pb.PbList<EntryRequest> createRepeated() => $pb.PbList<EntryRequest>();
+  static $pb.GeneratedMessage $_createMessage() => EntryRequest._();
+  @$core.override
+  EntryRequest createEmptyInstance() => EntryRequest._();
   @$core.pragma('dart2js:noInline')
-  static EntryRequest getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<EntryRequest>(create);
+  static EntryRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<EntryRequest>(
+          EntryRequest.$_createMessage);
   static EntryRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
   $core.String get path => $_getSZ(0);
   @$pb.TagNumber(1)
-  set path($core.String v) { $_setString(0, v); }
+  set path($core.String value) => $_setString(0, value);
   @$pb.TagNumber(1)
   $core.bool hasPath() => $_has(0);
   @$pb.TagNumber(1)
-  void clearPath() => clearField(1);
+  void clearPath() => $_clearField(1);
 
   @$pb.TagNumber(2)
-  $2.View get view => $_getN(1);
+  $1.View get view => $_getN(1);
   @$pb.TagNumber(2)
-  set view($2.View v) { setField(2, v); }
+  set view($1.View value) => $_setField(2, value);
   @$pb.TagNumber(2)
   $core.bool hasView() => $_has(1);
   @$pb.TagNumber(2)
-  void clearView() => clearField(2);
+  void clearView() => $_clearField(2);
 
   @$pb.TagNumber(3)
-  $core.List<$2.Field> get fields => $_getList(2);
+  $pb.PbList<$1.Field> get fields => $_getList(2);
 }
 
 /// Request a set of entries.
@@ -94,175 +102,196 @@ class GetRequest extends $pb.GeneratedMessage {
   factory GetRequest({
     $core.Iterable<EntryRequest>? entries,
   }) {
-    final $result = create();
-    if (entries != null) {
-      $result.entries.addAll(entries);
-    }
-    return $result;
+    final result = GetRequest._();
+    if (entries != null) result.entries.addAll(entries);
+    return result;
   }
-  GetRequest._() : super();
-  factory GetRequest.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory GetRequest.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetRequest', package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'), createEmptyInstance: create)
-    ..pc<EntryRequest>(1, _omitFieldNames ? '' : 'entries', $pb.PbFieldType.PM, subBuilder: EntryRequest.create)
-    ..hasRequiredFields = false
-  ;
+  GetRequest._();
 
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
-  'Will be removed in next major version')
-  GetRequest clone() => GetRequest()..mergeFromMessage(this);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
-  'Will be removed in next major version')
-  GetRequest copyWith(void Function(GetRequest) updates) => super.copyWith((message) => updates(message as GetRequest)) as GetRequest;
+  factory GetRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetRequest()..mergeFromBuffer(data, registry);
+  factory GetRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetRequest()..mergeFromJson(json, registry);
 
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'),
+      createEmptyInstance: GetRequest.$_createMessage)
+    ..pPM<EntryRequest>(1, _omitFieldNames ? '' : 'entries',
+        subBuilder: EntryRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetRequest copyWith(void Function(GetRequest) updates) =>
+      super.copyWith((message) => updates(message as GetRequest)) as GetRequest;
+
+  @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetRequest() / GetRequest.new instead')
   static GetRequest create() => GetRequest._();
-  GetRequest createEmptyInstance() => create();
-  static $pb.PbList<GetRequest> createRepeated() => $pb.PbList<GetRequest>();
+  static $pb.GeneratedMessage $_createMessage() => GetRequest._();
+  @$core.override
+  GetRequest createEmptyInstance() => GetRequest._();
   @$core.pragma('dart2js:noInline')
-  static GetRequest getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetRequest>(create);
+  static GetRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetRequest>(GetRequest.$_createMessage);
   static GetRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $core.List<EntryRequest> get entries => $_getList(0);
+  $pb.PbList<EntryRequest> get entries => $_getList(0);
 }
 
 /// Global errors are specified in `error`.
 /// Errors for individual entries are specified in `errors`.
 class GetResponse extends $pb.GeneratedMessage {
   factory GetResponse({
-    $core.Iterable<$2.DataEntry>? entries,
-    $core.Iterable<$2.DataEntryError>? errors,
-    $2.Error? error,
+    $core.Iterable<$1.DataEntry>? entries,
+    $core.Iterable<$1.DataEntryError>? errors,
+    $1.Error? error,
   }) {
-    final $result = create();
-    if (entries != null) {
-      $result.entries.addAll(entries);
-    }
-    if (errors != null) {
-      $result.errors.addAll(errors);
-    }
-    if (error != null) {
-      $result.error = error;
-    }
-    return $result;
+    final result = GetResponse._();
+    if (entries != null) result.entries.addAll(entries);
+    if (errors != null) result.errors.addAll(errors);
+    if (error != null) result.error = error;
+    return result;
   }
-  GetResponse._() : super();
-  factory GetResponse.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory GetResponse.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetResponse', package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'), createEmptyInstance: create)
-    ..pc<$2.DataEntry>(1, _omitFieldNames ? '' : 'entries', $pb.PbFieldType.PM, subBuilder: $2.DataEntry.create)
-    ..pc<$2.DataEntryError>(2, _omitFieldNames ? '' : 'errors', $pb.PbFieldType.PM, subBuilder: $2.DataEntryError.create)
-    ..aOM<$2.Error>(3, _omitFieldNames ? '' : 'error', subBuilder: $2.Error.create)
-    ..hasRequiredFields = false
-  ;
+  GetResponse._();
 
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
-  'Will be removed in next major version')
-  GetResponse clone() => GetResponse()..mergeFromMessage(this);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
-  'Will be removed in next major version')
-  GetResponse copyWith(void Function(GetResponse) updates) => super.copyWith((message) => updates(message as GetResponse)) as GetResponse;
+  factory GetResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetResponse()..mergeFromBuffer(data, registry);
+  factory GetResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetResponse()..mergeFromJson(json, registry);
 
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'),
+      createEmptyInstance: GetResponse.$_createMessage)
+    ..pPM<$1.DataEntry>(1, _omitFieldNames ? '' : 'entries',
+        subBuilder: $1.DataEntry.$_createMessage)
+    ..pPM<$1.DataEntryError>(2, _omitFieldNames ? '' : 'errors',
+        subBuilder: $1.DataEntryError.$_createMessage)
+    ..aOM<$1.Error>(3, _omitFieldNames ? '' : 'error',
+        subBuilder: $1.Error.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetResponse copyWith(void Function(GetResponse) updates) =>
+      super.copyWith((message) => updates(message as GetResponse))
+          as GetResponse;
+
+  @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use GetResponse() / GetResponse.new instead')
   static GetResponse create() => GetResponse._();
-  GetResponse createEmptyInstance() => create();
-  static $pb.PbList<GetResponse> createRepeated() => $pb.PbList<GetResponse>();
+  static $pb.GeneratedMessage $_createMessage() => GetResponse._();
+  @$core.override
+  GetResponse createEmptyInstance() => GetResponse._();
   @$core.pragma('dart2js:noInline')
-  static GetResponse getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetResponse>(create);
+  static GetResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetResponse>(
+          GetResponse.$_createMessage);
   static GetResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $core.List<$2.DataEntry> get entries => $_getList(0);
+  $pb.PbList<$1.DataEntry> get entries => $_getList(0);
 
   @$pb.TagNumber(2)
-  $core.List<$2.DataEntryError> get errors => $_getList(1);
+  $pb.PbList<$1.DataEntryError> get errors => $_getList(1);
 
   @$pb.TagNumber(3)
-  $2.Error get error => $_getN(2);
+  $1.Error get error => $_getN(2);
   @$pb.TagNumber(3)
-  set error($2.Error v) { setField(3, v); }
+  set error($1.Error value) => $_setField(3, value);
   @$pb.TagNumber(3)
   $core.bool hasError() => $_has(2);
   @$pb.TagNumber(3)
-  void clearError() => clearField(3);
+  void clearError() => $_clearField(3);
   @$pb.TagNumber(3)
-  $2.Error ensureError() => $_ensure(2);
+  $1.Error ensureError() => $_ensure(2);
 }
 
 /// Define the data we want to set
 class EntryUpdate extends $pb.GeneratedMessage {
   factory EntryUpdate({
-    $2.DataEntry? entry,
-    $core.Iterable<$2.Field>? fields,
+    $1.DataEntry? entry,
+    $core.Iterable<$1.Field>? fields,
   }) {
-    final $result = create();
-    if (entry != null) {
-      $result.entry = entry;
-    }
-    if (fields != null) {
-      $result.fields.addAll(fields);
-    }
-    return $result;
+    final result = EntryUpdate._();
+    if (entry != null) result.entry = entry;
+    if (fields != null) result.fields.addAll(fields);
+    return result;
   }
-  EntryUpdate._() : super();
-  factory EntryUpdate.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory EntryUpdate.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'EntryUpdate', package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'), createEmptyInstance: create)
-    ..aOM<$2.DataEntry>(1, _omitFieldNames ? '' : 'entry', subBuilder: $2.DataEntry.create)
-    ..pc<$2.Field>(2, _omitFieldNames ? '' : 'fields', $pb.PbFieldType.KE, valueOf: $2.Field.valueOf, enumValues: $2.Field.values, defaultEnumValue: $2.Field.FIELD_UNSPECIFIED)
-    ..hasRequiredFields = false
-  ;
+  EntryUpdate._();
 
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
-  'Will be removed in next major version')
-  EntryUpdate clone() => EntryUpdate()..mergeFromMessage(this);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
-  'Will be removed in next major version')
-  EntryUpdate copyWith(void Function(EntryUpdate) updates) => super.copyWith((message) => updates(message as EntryUpdate)) as EntryUpdate;
+  factory EntryUpdate.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EntryUpdate()..mergeFromBuffer(data, registry);
+  factory EntryUpdate.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      EntryUpdate()..mergeFromJson(json, registry);
 
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'EntryUpdate',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'),
+      createEmptyInstance: EntryUpdate.$_createMessage)
+    ..aOM<$1.DataEntry>(1, _omitFieldNames ? '' : 'entry',
+        subBuilder: $1.DataEntry.$_createMessage)
+    ..pc<$1.Field>(2, _omitFieldNames ? '' : 'fields', $pb.PbFieldType.KE,
+        valueOf: $1.Field.valueOf,
+        enumValues: $1.Field.values,
+        defaultEnumValue: $1.Field.FIELD_UNSPECIFIED)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EntryUpdate clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  EntryUpdate copyWith(void Function(EntryUpdate) updates) =>
+      super.copyWith((message) => updates(message as EntryUpdate))
+          as EntryUpdate;
+
+  @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use EntryUpdate() / EntryUpdate.new instead')
   static EntryUpdate create() => EntryUpdate._();
-  EntryUpdate createEmptyInstance() => create();
-  static $pb.PbList<EntryUpdate> createRepeated() => $pb.PbList<EntryUpdate>();
+  static $pb.GeneratedMessage $_createMessage() => EntryUpdate._();
+  @$core.override
+  EntryUpdate createEmptyInstance() => EntryUpdate._();
   @$core.pragma('dart2js:noInline')
-  static EntryUpdate getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<EntryUpdate>(create);
+  static EntryUpdate getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<EntryUpdate>(
+          EntryUpdate.$_createMessage);
   static EntryUpdate? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $2.DataEntry get entry => $_getN(0);
+  $1.DataEntry get entry => $_getN(0);
   @$pb.TagNumber(1)
-  set entry($2.DataEntry v) { setField(1, v); }
+  set entry($1.DataEntry value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasEntry() => $_has(0);
   @$pb.TagNumber(1)
-  void clearEntry() => clearField(1);
+  void clearEntry() => $_clearField(1);
   @$pb.TagNumber(1)
-  $2.DataEntry ensureEntry() => $_ensure(0);
+  $1.DataEntry ensureEntry() => $_ensure(0);
 
   @$pb.TagNumber(2)
-  $core.List<$2.Field> get fields => $_getList(1);
+  $pb.PbList<$1.Field> get fields => $_getList(1);
 }
 
 /// A list of entries to be updated
@@ -270,179 +299,198 @@ class SetRequest extends $pb.GeneratedMessage {
   factory SetRequest({
     $core.Iterable<EntryUpdate>? updates,
   }) {
-    final $result = create();
-    if (updates != null) {
-      $result.updates.addAll(updates);
-    }
-    return $result;
+    final result = SetRequest._();
+    if (updates != null) result.updates.addAll(updates);
+    return result;
   }
-  SetRequest._() : super();
-  factory SetRequest.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory SetRequest.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetRequest', package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'), createEmptyInstance: create)
-    ..pc<EntryUpdate>(1, _omitFieldNames ? '' : 'updates', $pb.PbFieldType.PM, subBuilder: EntryUpdate.create)
-    ..hasRequiredFields = false
-  ;
+  SetRequest._();
 
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
-  'Will be removed in next major version')
-  SetRequest clone() => SetRequest()..mergeFromMessage(this);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
-  'Will be removed in next major version')
-  SetRequest copyWith(void Function(SetRequest) updates) => super.copyWith((message) => updates(message as SetRequest)) as SetRequest;
+  factory SetRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetRequest()..mergeFromBuffer(data, registry);
+  factory SetRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetRequest()..mergeFromJson(json, registry);
 
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'),
+      createEmptyInstance: SetRequest.$_createMessage)
+    ..pPM<EntryUpdate>(1, _omitFieldNames ? '' : 'updates',
+        subBuilder: EntryUpdate.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetRequest copyWith(void Function(SetRequest) updates) =>
+      super.copyWith((message) => updates(message as SetRequest)) as SetRequest;
+
+  @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SetRequest() / SetRequest.new instead')
   static SetRequest create() => SetRequest._();
-  SetRequest createEmptyInstance() => create();
-  static $pb.PbList<SetRequest> createRepeated() => $pb.PbList<SetRequest>();
+  static $pb.GeneratedMessage $_createMessage() => SetRequest._();
+  @$core.override
+  SetRequest createEmptyInstance() => SetRequest._();
   @$core.pragma('dart2js:noInline')
-  static SetRequest getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SetRequest>(create);
+  static SetRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<SetRequest>(SetRequest.$_createMessage);
   static SetRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $core.List<EntryUpdate> get updates => $_getList(0);
+  $pb.PbList<EntryUpdate> get updates => $_getList(0);
 }
 
 /// Global errors are specified in `error`.
 /// Errors for individual entries are specified in `errors`.
 class SetResponse extends $pb.GeneratedMessage {
   factory SetResponse({
-    $2.Error? error,
-    $core.Iterable<$2.DataEntryError>? errors,
+    $1.Error? error,
+    $core.Iterable<$1.DataEntryError>? errors,
   }) {
-    final $result = create();
-    if (error != null) {
-      $result.error = error;
-    }
-    if (errors != null) {
-      $result.errors.addAll(errors);
-    }
-    return $result;
+    final result = SetResponse._();
+    if (error != null) result.error = error;
+    if (errors != null) result.errors.addAll(errors);
+    return result;
   }
-  SetResponse._() : super();
-  factory SetResponse.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory SetResponse.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SetResponse', package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'), createEmptyInstance: create)
-    ..aOM<$2.Error>(1, _omitFieldNames ? '' : 'error', subBuilder: $2.Error.create)
-    ..pc<$2.DataEntryError>(2, _omitFieldNames ? '' : 'errors', $pb.PbFieldType.PM, subBuilder: $2.DataEntryError.create)
-    ..hasRequiredFields = false
-  ;
+  SetResponse._();
 
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
-  'Will be removed in next major version')
-  SetResponse clone() => SetResponse()..mergeFromMessage(this);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
-  'Will be removed in next major version')
-  SetResponse copyWith(void Function(SetResponse) updates) => super.copyWith((message) => updates(message as SetResponse)) as SetResponse;
+  factory SetResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetResponse()..mergeFromBuffer(data, registry);
+  factory SetResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SetResponse()..mergeFromJson(json, registry);
 
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SetResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'),
+      createEmptyInstance: SetResponse.$_createMessage)
+    ..aOM<$1.Error>(1, _omitFieldNames ? '' : 'error',
+        subBuilder: $1.Error.$_createMessage)
+    ..pPM<$1.DataEntryError>(2, _omitFieldNames ? '' : 'errors',
+        subBuilder: $1.DataEntryError.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SetResponse copyWith(void Function(SetResponse) updates) =>
+      super.copyWith((message) => updates(message as SetResponse))
+          as SetResponse;
+
+  @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SetResponse() / SetResponse.new instead')
   static SetResponse create() => SetResponse._();
-  SetResponse createEmptyInstance() => create();
-  static $pb.PbList<SetResponse> createRepeated() => $pb.PbList<SetResponse>();
+  static $pb.GeneratedMessage $_createMessage() => SetResponse._();
+  @$core.override
+  SetResponse createEmptyInstance() => SetResponse._();
   @$core.pragma('dart2js:noInline')
-  static SetResponse getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SetResponse>(create);
+  static SetResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SetResponse>(
+          SetResponse.$_createMessage);
   static SetResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $2.Error get error => $_getN(0);
+  $1.Error get error => $_getN(0);
   @$pb.TagNumber(1)
-  set error($2.Error v) { setField(1, v); }
+  set error($1.Error value) => $_setField(1, value);
   @$pb.TagNumber(1)
   $core.bool hasError() => $_has(0);
   @$pb.TagNumber(1)
-  void clearError() => clearField(1);
+  void clearError() => $_clearField(1);
   @$pb.TagNumber(1)
-  $2.Error ensureError() => $_ensure(0);
+  $1.Error ensureError() => $_ensure(0);
 
   @$pb.TagNumber(2)
-  $core.List<$2.DataEntryError> get errors => $_getList(1);
+  $pb.PbList<$1.DataEntryError> get errors => $_getList(1);
 }
 
 /// Define what to subscribe to
 class SubscribeEntry extends $pb.GeneratedMessage {
   factory SubscribeEntry({
     $core.String? path,
-    $2.View? view,
-    $core.Iterable<$2.Field>? fields,
+    $1.View? view,
+    $core.Iterable<$1.Field>? fields,
   }) {
-    final $result = create();
-    if (path != null) {
-      $result.path = path;
-    }
-    if (view != null) {
-      $result.view = view;
-    }
-    if (fields != null) {
-      $result.fields.addAll(fields);
-    }
-    return $result;
+    final result = SubscribeEntry._();
+    if (path != null) result.path = path;
+    if (view != null) result.view = view;
+    if (fields != null) result.fields.addAll(fields);
+    return result;
   }
-  SubscribeEntry._() : super();
-  factory SubscribeEntry.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory SubscribeEntry.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SubscribeEntry', package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'), createEmptyInstance: create)
+  SubscribeEntry._();
+
+  factory SubscribeEntry.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SubscribeEntry()..mergeFromBuffer(data, registry);
+  factory SubscribeEntry.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SubscribeEntry()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SubscribeEntry',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'),
+      createEmptyInstance: SubscribeEntry.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'path')
-    ..e<$2.View>(2, _omitFieldNames ? '' : 'view', $pb.PbFieldType.OE, defaultOrMaker: $2.View.VIEW_UNSPECIFIED, valueOf: $2.View.valueOf, enumValues: $2.View.values)
-    ..pc<$2.Field>(3, _omitFieldNames ? '' : 'fields', $pb.PbFieldType.KE, valueOf: $2.Field.valueOf, enumValues: $2.Field.values, defaultEnumValue: $2.Field.FIELD_UNSPECIFIED)
-    ..hasRequiredFields = false
-  ;
+    ..aE<$1.View>(2, _omitFieldNames ? '' : 'view', enumValues: $1.View.values)
+    ..pc<$1.Field>(3, _omitFieldNames ? '' : 'fields', $pb.PbFieldType.KE,
+        valueOf: $1.Field.valueOf,
+        enumValues: $1.Field.values,
+        defaultEnumValue: $1.Field.FIELD_UNSPECIFIED)
+    ..hasRequiredFields = false;
 
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
-  'Will be removed in next major version')
-  SubscribeEntry clone() => SubscribeEntry()..mergeFromMessage(this);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
-  'Will be removed in next major version')
-  SubscribeEntry copyWith(void Function(SubscribeEntry) updates) => super.copyWith((message) => updates(message as SubscribeEntry)) as SubscribeEntry;
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SubscribeEntry clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SubscribeEntry copyWith(void Function(SubscribeEntry) updates) =>
+      super.copyWith((message) => updates(message as SubscribeEntry))
+          as SubscribeEntry;
 
+  @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SubscribeEntry() / SubscribeEntry.new instead')
   static SubscribeEntry create() => SubscribeEntry._();
-  SubscribeEntry createEmptyInstance() => create();
-  static $pb.PbList<SubscribeEntry> createRepeated() => $pb.PbList<SubscribeEntry>();
+  static $pb.GeneratedMessage $_createMessage() => SubscribeEntry._();
+  @$core.override
+  SubscribeEntry createEmptyInstance() => SubscribeEntry._();
   @$core.pragma('dart2js:noInline')
-  static SubscribeEntry getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SubscribeEntry>(create);
+  static SubscribeEntry getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SubscribeEntry>(
+          SubscribeEntry.$_createMessage);
   static SubscribeEntry? _defaultInstance;
 
   @$pb.TagNumber(1)
   $core.String get path => $_getSZ(0);
   @$pb.TagNumber(1)
-  set path($core.String v) { $_setString(0, v); }
+  set path($core.String value) => $_setString(0, value);
   @$pb.TagNumber(1)
   $core.bool hasPath() => $_has(0);
   @$pb.TagNumber(1)
-  void clearPath() => clearField(1);
+  void clearPath() => $_clearField(1);
 
   @$pb.TagNumber(2)
-  $2.View get view => $_getN(1);
+  $1.View get view => $_getN(1);
   @$pb.TagNumber(2)
-  set view($2.View v) { setField(2, v); }
+  set view($1.View value) => $_setField(2, value);
   @$pb.TagNumber(2)
   $core.bool hasView() => $_has(1);
   @$pb.TagNumber(2)
-  void clearView() => clearField(2);
+  void clearView() => $_clearField(2);
 
   @$pb.TagNumber(3)
-  $core.List<$2.Field> get fields => $_getList(2);
+  $pb.PbList<$1.Field> get fields => $_getList(2);
 }
 
 /// Subscribe to changes in datapoints.
@@ -450,44 +498,52 @@ class SubscribeRequest extends $pb.GeneratedMessage {
   factory SubscribeRequest({
     $core.Iterable<SubscribeEntry>? entries,
   }) {
-    final $result = create();
-    if (entries != null) {
-      $result.entries.addAll(entries);
-    }
-    return $result;
+    final result = SubscribeRequest._();
+    if (entries != null) result.entries.addAll(entries);
+    return result;
   }
-  SubscribeRequest._() : super();
-  factory SubscribeRequest.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory SubscribeRequest.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SubscribeRequest', package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'), createEmptyInstance: create)
-    ..pc<SubscribeEntry>(1, _omitFieldNames ? '' : 'entries', $pb.PbFieldType.PM, subBuilder: SubscribeEntry.create)
-    ..hasRequiredFields = false
-  ;
+  SubscribeRequest._();
 
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
-  'Will be removed in next major version')
-  SubscribeRequest clone() => SubscribeRequest()..mergeFromMessage(this);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
-  'Will be removed in next major version')
-  SubscribeRequest copyWith(void Function(SubscribeRequest) updates) => super.copyWith((message) => updates(message as SubscribeRequest)) as SubscribeRequest;
+  factory SubscribeRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SubscribeRequest()..mergeFromBuffer(data, registry);
+  factory SubscribeRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SubscribeRequest()..mergeFromJson(json, registry);
 
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SubscribeRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'),
+      createEmptyInstance: SubscribeRequest.$_createMessage)
+    ..pPM<SubscribeEntry>(1, _omitFieldNames ? '' : 'entries',
+        subBuilder: SubscribeEntry.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SubscribeRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SubscribeRequest copyWith(void Function(SubscribeRequest) updates) =>
+      super.copyWith((message) => updates(message as SubscribeRequest))
+          as SubscribeRequest;
+
+  @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SubscribeRequest() / SubscribeRequest.new instead')
   static SubscribeRequest create() => SubscribeRequest._();
-  SubscribeRequest createEmptyInstance() => create();
-  static $pb.PbList<SubscribeRequest> createRepeated() => $pb.PbList<SubscribeRequest>();
+  static $pb.GeneratedMessage $_createMessage() => SubscribeRequest._();
+  @$core.override
+  SubscribeRequest createEmptyInstance() => SubscribeRequest._();
   @$core.pragma('dart2js:noInline')
-  static SubscribeRequest getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SubscribeRequest>(create);
+  static SubscribeRequest getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SubscribeRequest>(
+          SubscribeRequest.$_createMessage);
   static SubscribeRequest? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $core.List<SubscribeEntry> get entries => $_getList(0);
+  $pb.PbList<SubscribeEntry> get entries => $_getList(0);
 }
 
 /// A subscription response
@@ -495,75 +551,93 @@ class SubscribeResponse extends $pb.GeneratedMessage {
   factory SubscribeResponse({
     $core.Iterable<EntryUpdate>? updates,
   }) {
-    final $result = create();
-    if (updates != null) {
-      $result.updates.addAll(updates);
-    }
-    return $result;
+    final result = SubscribeResponse._();
+    if (updates != null) result.updates.addAll(updates);
+    return result;
   }
-  SubscribeResponse._() : super();
-  factory SubscribeResponse.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory SubscribeResponse.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'SubscribeResponse', package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'), createEmptyInstance: create)
-    ..pc<EntryUpdate>(1, _omitFieldNames ? '' : 'updates', $pb.PbFieldType.PM, subBuilder: EntryUpdate.create)
-    ..hasRequiredFields = false
-  ;
+  SubscribeResponse._();
 
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
-  'Will be removed in next major version')
-  SubscribeResponse clone() => SubscribeResponse()..mergeFromMessage(this);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
-  'Will be removed in next major version')
-  SubscribeResponse copyWith(void Function(SubscribeResponse) updates) => super.copyWith((message) => updates(message as SubscribeResponse)) as SubscribeResponse;
+  factory SubscribeResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SubscribeResponse()..mergeFromBuffer(data, registry);
+  factory SubscribeResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      SubscribeResponse()..mergeFromJson(json, registry);
 
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'SubscribeResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'),
+      createEmptyInstance: SubscribeResponse.$_createMessage)
+    ..pPM<EntryUpdate>(1, _omitFieldNames ? '' : 'updates',
+        subBuilder: EntryUpdate.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SubscribeResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  SubscribeResponse copyWith(void Function(SubscribeResponse) updates) =>
+      super.copyWith((message) => updates(message as SubscribeResponse))
+          as SubscribeResponse;
+
+  @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated('Use SubscribeResponse() / SubscribeResponse.new instead')
   static SubscribeResponse create() => SubscribeResponse._();
-  SubscribeResponse createEmptyInstance() => create();
-  static $pb.PbList<SubscribeResponse> createRepeated() => $pb.PbList<SubscribeResponse>();
+  static $pb.GeneratedMessage $_createMessage() => SubscribeResponse._();
+  @$core.override
+  SubscribeResponse createEmptyInstance() => SubscribeResponse._();
   @$core.pragma('dart2js:noInline')
-  static SubscribeResponse getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SubscribeResponse>(create);
+  static SubscribeResponse getDefault() =>
+      _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<SubscribeResponse>(
+          SubscribeResponse.$_createMessage);
   static SubscribeResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
-  $core.List<EntryUpdate> get updates => $_getList(0);
+  $pb.PbList<EntryUpdate> get updates => $_getList(0);
 }
 
 class GetServerInfoRequest extends $pb.GeneratedMessage {
-  factory GetServerInfoRequest() => create();
-  GetServerInfoRequest._() : super();
-  factory GetServerInfoRequest.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory GetServerInfoRequest.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
+  factory GetServerInfoRequest() => GetServerInfoRequest._();
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetServerInfoRequest', package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'), createEmptyInstance: create)
-    ..hasRequiredFields = false
-  ;
+  GetServerInfoRequest._();
 
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
-  'Will be removed in next major version')
-  GetServerInfoRequest clone() => GetServerInfoRequest()..mergeFromMessage(this);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
-  'Will be removed in next major version')
-  GetServerInfoRequest copyWith(void Function(GetServerInfoRequest) updates) => super.copyWith((message) => updates(message as GetServerInfoRequest)) as GetServerInfoRequest;
+  factory GetServerInfoRequest.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetServerInfoRequest()..mergeFromBuffer(data, registry);
+  factory GetServerInfoRequest.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetServerInfoRequest()..mergeFromJson(json, registry);
 
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetServerInfoRequest',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'),
+      createEmptyInstance: GetServerInfoRequest.$_createMessage)
+    ..hasRequiredFields = false;
+
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetServerInfoRequest clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetServerInfoRequest copyWith(void Function(GetServerInfoRequest) updates) =>
+      super.copyWith((message) => updates(message as GetServerInfoRequest))
+          as GetServerInfoRequest;
+
+  @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetServerInfoRequest() / GetServerInfoRequest.new instead')
   static GetServerInfoRequest create() => GetServerInfoRequest._();
-  GetServerInfoRequest createEmptyInstance() => create();
-  static $pb.PbList<GetServerInfoRequest> createRepeated() => $pb.PbList<GetServerInfoRequest>();
+  static $pb.GeneratedMessage $_createMessage() => GetServerInfoRequest._();
+  @$core.override
+  GetServerInfoRequest createEmptyInstance() => GetServerInfoRequest._();
   @$core.pragma('dart2js:noInline')
-  static GetServerInfoRequest getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetServerInfoRequest>(create);
+  static GetServerInfoRequest getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetServerInfoRequest>(
+          GetServerInfoRequest.$_createMessage);
   static GetServerInfoRequest? _defaultInstance;
 }
 
@@ -572,65 +646,73 @@ class GetServerInfoResponse extends $pb.GeneratedMessage {
     $core.String? name,
     $core.String? version,
   }) {
-    final $result = create();
-    if (name != null) {
-      $result.name = name;
-    }
-    if (version != null) {
-      $result.version = version;
-    }
-    return $result;
+    final result = GetServerInfoResponse._();
+    if (name != null) result.name = name;
+    if (version != null) result.version = version;
+    return result;
   }
-  GetServerInfoResponse._() : super();
-  factory GetServerInfoResponse.fromBuffer($core.List<$core.int> i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromBuffer(i, r);
-  factory GetServerInfoResponse.fromJson($core.String i, [$pb.ExtensionRegistry r = $pb.ExtensionRegistry.EMPTY]) => create()..mergeFromJson(i, r);
 
-  static final $pb.BuilderInfo _i = $pb.BuilderInfo(_omitMessageNames ? '' : 'GetServerInfoResponse', package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'), createEmptyInstance: create)
+  GetServerInfoResponse._();
+
+  factory GetServerInfoResponse.fromBuffer($core.List<$core.int> data,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetServerInfoResponse()..mergeFromBuffer(data, registry);
+  factory GetServerInfoResponse.fromJson($core.String json,
+          [$pb.ExtensionRegistry registry = $pb.ExtensionRegistry.EMPTY]) =>
+      GetServerInfoResponse()..mergeFromJson(json, registry);
+
+  static final $pb.BuilderInfo _i = $pb.BuilderInfo(
+      _omitMessageNames ? '' : 'GetServerInfoResponse',
+      package: const $pb.PackageName(_omitMessageNames ? '' : 'kuksa.val.v1'),
+      createEmptyInstance: GetServerInfoResponse.$_createMessage)
     ..aOS(1, _omitFieldNames ? '' : 'name')
     ..aOS(2, _omitFieldNames ? '' : 'version')
-    ..hasRequiredFields = false
-  ;
+    ..hasRequiredFields = false;
 
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.deepCopy] instead. '
-  'Will be removed in next major version')
-  GetServerInfoResponse clone() => GetServerInfoResponse()..mergeFromMessage(this);
-  @$core.Deprecated(
-  'Using this can add significant overhead to your binary. '
-  'Use [GeneratedMessageGenericExtensions.rebuild] instead. '
-  'Will be removed in next major version')
-  GetServerInfoResponse copyWith(void Function(GetServerInfoResponse) updates) => super.copyWith((message) => updates(message as GetServerInfoResponse)) as GetServerInfoResponse;
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetServerInfoResponse clone() => deepCopy();
+  @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
+  GetServerInfoResponse copyWith(
+          void Function(GetServerInfoResponse) updates) =>
+      super.copyWith((message) => updates(message as GetServerInfoResponse))
+          as GetServerInfoResponse;
 
+  @$core.override
   $pb.BuilderInfo get info_ => _i;
 
   @$core.pragma('dart2js:noInline')
+  @$core.Deprecated(
+      'Use GetServerInfoResponse() / GetServerInfoResponse.new instead')
   static GetServerInfoResponse create() => GetServerInfoResponse._();
-  GetServerInfoResponse createEmptyInstance() => create();
-  static $pb.PbList<GetServerInfoResponse> createRepeated() => $pb.PbList<GetServerInfoResponse>();
+  static $pb.GeneratedMessage $_createMessage() => GetServerInfoResponse._();
+  @$core.override
+  GetServerInfoResponse createEmptyInstance() => GetServerInfoResponse._();
   @$core.pragma('dart2js:noInline')
-  static GetServerInfoResponse getDefault() => _defaultInstance ??= $pb.GeneratedMessage.$_defaultFor<GetServerInfoResponse>(create);
+  static GetServerInfoResponse getDefault() => _defaultInstance ??=
+      $pb.GeneratedMessage.$_defaultFor<GetServerInfoResponse>(
+          GetServerInfoResponse.$_createMessage);
   static GetServerInfoResponse? _defaultInstance;
 
   @$pb.TagNumber(1)
   $core.String get name => $_getSZ(0);
   @$pb.TagNumber(1)
-  set name($core.String v) { $_setString(0, v); }
+  set name($core.String value) => $_setString(0, value);
   @$pb.TagNumber(1)
   $core.bool hasName() => $_has(0);
   @$pb.TagNumber(1)
-  void clearName() => clearField(1);
+  void clearName() => $_clearField(1);
 
   @$pb.TagNumber(2)
   $core.String get version => $_getSZ(1);
   @$pb.TagNumber(2)
-  set version($core.String v) { $_setString(1, v); }
+  set version($core.String value) => $_setString(1, value);
   @$pb.TagNumber(2)
   $core.bool hasVersion() => $_has(1);
   @$pb.TagNumber(2)
-  void clearVersion() => clearField(2);
+  void clearVersion() => $_clearField(2);
 }
 
-
-const _omitFieldNames = $core.bool.fromEnvironment('protobuf.omit_field_names');
-const _omitMessageNames = $core.bool.fromEnvironment('protobuf.omit_message_names');
+const $core.bool _omitFieldNames =
+    $core.bool.fromEnvironment('protobuf.omit_field_names');
+const $core.bool _omitMessageNames =
+    $core.bool.fromEnvironment('protobuf.omit_message_names');
