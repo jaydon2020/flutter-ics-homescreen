@@ -1,0 +1,409 @@
+import 'package:flutter_ics_homescreen/export.dart';
+import 'package:intl/intl.dart';
+import 'package:new_virtual_keyboard/virtual_keyboard.dart';
+
+class MessagesPage extends ConsumerStatefulWidget {
+  const MessagesPage({super.key});
+  static Page<void> page() => const MaterialPage<void>(child: MessagesPage());
+  @override
+  ConsumerState<MessagesPage> createState() => _MessagesPageState();
+}
+
+class _MessagesPageState extends ConsumerState<MessagesPage> {
+  String _draft = '';
+  bool _keyboardOpen = false;
+  bool _shift = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(messagesProvider.notifier).connect();
+    });
+  }
+
+  void _key(VirtualKeyboardKey key) {
+    if (key.keyType == VirtualKeyboardKeyType.String) {
+      setState(() => _draft += (_shift ? key.capsText : key.text) ?? '');
+      return;
+    }
+    switch (key.action) {
+      case VirtualKeyboardKeyAction.Backspace:
+        if (_draft.isNotEmpty) {
+          setState(() => _draft = _draft.substring(0, _draft.length - 1));
+        }
+        break;
+      case VirtualKeyboardKeyAction.Space:
+        setState(() => _draft += ' ');
+        break;
+      case VirtualKeyboardKeyAction.Shift:
+        setState(() => _shift = !_shift);
+        break;
+      case VirtualKeyboardKeyAction.Return:
+        _send();
+        break;
+      default:
+        break;
+    }
+  }
+
+  Future<void> _send() async {
+    final thread = ref.read(messagesProvider).selectedThread;
+    final body = _draft.trim();
+    if (thread == null ||
+        thread.address.isEmpty ||
+        body.isEmpty ||
+        ref.read(messagesProvider).sending) {
+      setState(() => _keyboardOpen = false);
+      return;
+    }
+    final sent = await ref.read(messagesProvider.notifier).sendReply(
+          recipientAddress: thread.address,
+          body: body,
+          messageType: thread.latest.props.type,
+        );
+    if (!mounted) return;
+    if (sent &&
+        ref.read(messagesProvider).selectedThreadId == thread.id &&
+        _draft.trim() == body) {
+      setState(() {
+        _draft = '';
+        _keyboardOpen = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(messagesProvider);
+    final thread = state.selectedThread;
+    return Column(children: [
+      CommonTitle(
+          title: 'Messages',
+          hasBackButton: true,
+          onPressed: () =>
+              ref.read(appProvider.notifier).update(AppState.apps)),
+      Expanded(
+          child: Padding(
+        padding: const EdgeInsets.fromLTRB(120, 20, 28, 150),
+        child: Column(children: [
+          Row(children: [
+            const Icon(Icons.message,
+                color: AGLDemoColors.periwinkleColor, size: 32),
+            const SizedBox(width: 12),
+            Expanded(
+                child: Text(state.deviceName ?? 'No phone connected',
+                    style: const TextStyle(color: Colors.white, fontSize: 26),
+                    overflow: TextOverflow.ellipsis)),
+            IconButton(
+                tooltip: 'Refresh messages',
+                onPressed: state.status == MessagesConnectionStatus.connected
+                    ? () => ref.read(messagesProvider.notifier).refresh()
+                    : null,
+                icon: const Icon(Icons.refresh,
+                    color: AGLDemoColors.periwinkleColor, size: 34)),
+          ]),
+          if (state.syncing) const LinearProgressIndicator(),
+          if (state.error != null)
+            Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(state.error!,
+                    style: const TextStyle(
+                        color: Colors.orangeAccent, fontSize: 20))),
+          const SizedBox(height: 16),
+          if (state.status == MessagesConnectionStatus.connected &&
+              thread == null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Row(children: [
+                for (final folder in MessageFolder.values) ...[
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 52),
+                    child: ChoiceChip(
+                      label: Text(folder.name == 'all'
+                          ? 'All'
+                          : folder.name == 'inbox'
+                              ? 'Inbox'
+                              : 'Sent'),
+                      labelStyle:
+                          const TextStyle(color: Colors.white, fontSize: 20),
+                      backgroundColor: AGLDemoColors.resolutionBlueColor,
+                      selectedColor: const Color(0xFF2464D0),
+                      selected: state.folder == folder,
+                      onSelected: (_) =>
+                          ref.read(messagesProvider.notifier).setFolder(folder),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                ],
+              ]),
+            ),
+          Expanded(
+              child: switch (state.status) {
+            MessagesConnectionStatus.disconnected => _status(
+                'Connect a Bluetooth phone with Message Access enabled.', true),
+            MessagesConnectionStatus.connecting =>
+              _status('Connecting to messages…', false),
+            MessagesConnectionStatus.error => _status(
+                'Message Access is unavailable. Check permission on your phone.',
+                true),
+            MessagesConnectionStatus.connected =>
+              thread == null ? _threads(state) : _conversation(state, thread),
+          }),
+        ]),
+      )),
+    ]);
+  }
+
+  Widget _status(String text, bool retry) => Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(text,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white, fontSize: 26)),
+        if (retry)
+          Padding(
+              padding: const EdgeInsets.only(top: 20),
+              child: FilledButton(
+                  onPressed: () => ref.read(messagesProvider.notifier).retry(),
+                  child: const Text('Retry'))),
+      ]));
+
+  Widget _threads(MessagesState state) {
+    final threads = [
+      for (final thread in state.threads)
+        if (state.folder == MessageFolder.all ||
+            thread.messages.any((item) => state.folder == MessageFolder.sent
+                ? item.outgoing
+                : !item.outgoing))
+          MessageThread(
+            id: thread.id,
+            address: thread.address,
+            name: thread.name,
+            messages: state.folder == MessageFolder.all
+                ? thread.messages
+                : [
+                    for (final item in thread.messages)
+                      if (state.folder == MessageFolder.sent
+                          ? item.outgoing
+                          : !item.outgoing)
+                        item,
+                  ],
+          ),
+    ];
+    if (threads.isEmpty) {
+      return _status('No messages on this phone.', false);
+    }
+    return ListView.separated(
+        itemCount: threads.length,
+        separatorBuilder: (context, index) => const SizedBox(height: 10),
+        itemBuilder: (context, index) {
+          final thread = threads[index];
+          final initials = thread.name.trim().isEmpty
+              ? '?'
+              : thread.name.trim()[0].toUpperCase();
+          return Material(
+              color: AGLDemoColors.resolutionBlueColor,
+              borderRadius: BorderRadius.circular(20),
+              child: InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => ref
+                      .read(messagesProvider.notifier)
+                      .selectThread(thread.id),
+                  child: Padding(
+                      padding: const EdgeInsets.all(22),
+                      child: Row(children: [
+                        CircleAvatar(
+                            radius: 30,
+                            backgroundColor: const Color(0xFF244EAC),
+                            child: Text(initials,
+                                style: const TextStyle(
+                                    color: Colors.white, fontSize: 26))),
+                        const SizedBox(width: 18),
+                        Expanded(
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                              Text(thread.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.bold)),
+                              Text(
+                                  thread.latest.body ??
+                                      thread.latest.props.subject,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      color: AGLDemoColors.periwinkleColor,
+                                      fontSize: 20)),
+                            ])),
+                        Column(children: [
+                          Text(
+                              DateFormat('MMM d, HH:mm')
+                                  .format(thread.latest.time),
+                              style: const TextStyle(
+                                  color: AGLDemoColors.periwinkleColor,
+                                  fontSize: 17)),
+                          if (thread.unreadCount > 0)
+                            CircleAvatar(
+                                radius: 15,
+                                backgroundColor: Colors.green,
+                                child: Text('${thread.unreadCount}',
+                                    style: const TextStyle(
+                                        color: Colors.white, fontSize: 16))),
+                        ]),
+                      ]))));
+        });
+  }
+
+  Widget _conversation(MessagesState state, MessageThread thread) =>
+      Column(children: [
+        Row(children: [
+          IconButton(
+              tooltip: 'Back to conversations',
+              onPressed: () {
+                setState(() {
+                  _keyboardOpen = false;
+                  _draft = '';
+                });
+                ref.read(messagesProvider.notifier).clearSelection();
+              },
+              icon:
+                  const Icon(Icons.arrow_back, color: Colors.white, size: 32)),
+          const SizedBox(width: 8),
+          Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                Text(thread.name,
+                    style: const TextStyle(color: Colors.white, fontSize: 26)),
+                Text(thread.address,
+                    style: const TextStyle(
+                        color: AGLDemoColors.periwinkleColor, fontSize: 18)),
+              ])),
+        ]),
+        const SizedBox(height: 12),
+        Expanded(
+            child: ListView.builder(
+                itemCount: thread.messages.length,
+                itemBuilder: (context, index) {
+                  final item = thread.messages[index];
+                  return Align(
+                      alignment: item.outgoing
+                          ? Alignment.centerRight
+                          : Alignment.centerLeft,
+                      child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 650),
+                          child: Container(
+                              margin: const EdgeInsets.symmetric(vertical: 6),
+                              padding: const EdgeInsets.all(18),
+                              decoration: BoxDecoration(
+                                  color: item.outgoing
+                                      ? const Color(0xFF2464D0)
+                                      : AGLDemoColors.resolutionBlueColor,
+                                  borderRadius: BorderRadius.circular(20)),
+                              child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                        item.body ??
+                                            (item.props.subject.isEmpty
+                                                ? 'Loading message…'
+                                                : item.props.subject),
+                                        style: const TextStyle(
+                                            color: Colors.white, fontSize: 23)),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                        DateFormat('MMM d, HH:mm')
+                                            .format(item.time),
+                                        style: const TextStyle(
+                                            color:
+                                                AGLDemoColors.periwinkleColor,
+                                            fontSize: 16)),
+                                    Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          if (!item.outgoing)
+                                            TextButton(
+                                                onPressed: () => ref
+                                                    .read(messagesProvider
+                                                        .notifier)
+                                                    .toggleRead(
+                                                        item.props.objectPath,
+                                                        !item.props.read),
+                                                child: Text(item.props.read
+                                                    ? 'Mark unread'
+                                                    : 'Mark read')),
+                                          IconButton(
+                                              tooltip: 'Delete message',
+                                              onPressed: () => ref
+                                                  .read(
+                                                      messagesProvider.notifier)
+                                                  .deleteMessage(
+                                                      item.props.objectPath),
+                                              icon: const Icon(
+                                                  Icons.delete_outline,
+                                                  color: Colors.white)),
+                                        ]),
+                                  ]))));
+                })),
+        const SizedBox(height: 12),
+        if (thread.address.isEmpty)
+          const Text('Reply unavailable: this message has no sender address.',
+              style: TextStyle(color: Colors.orangeAccent, fontSize: 20)),
+        Row(children: [
+          Expanded(
+            child: InkWell(
+                onTap: thread.address.isEmpty
+                    ? null
+                    : () => setState(() => _keyboardOpen = true),
+                child: Container(
+                    padding: const EdgeInsets.all(18),
+                    constraints: const BoxConstraints(minHeight: 70),
+                    decoration: BoxDecoration(
+                        color: AGLDemoColors.resolutionBlueColor,
+                        borderRadius: BorderRadius.circular(16),
+                        border:
+                            Border.all(color: AGLDemoColors.periwinkleColor)),
+                    child: Text(
+                        _draft.isEmpty
+                            ? 'Tap to type a reply...'
+                            : '$_draft${_keyboardOpen ? '│' : ''}',
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: _draft.isEmpty
+                                ? AGLDemoColors.periwinkleColor
+                                : Colors.white,
+                            fontSize: 23)))),
+          ),
+          IconButton(
+              tooltip: 'Clear reply',
+              onPressed:
+                  _draft.isEmpty ? null : () => setState(() => _draft = ''),
+              icon: const Icon(Icons.clear, color: Colors.white, size: 30)),
+          IconButton(
+              tooltip: 'Send reply',
+              onPressed: _draft.trim().isEmpty ||
+                      state.sending ||
+                      thread.address.isEmpty
+                  ? null
+                  : _send,
+              icon:
+                  const Icon(Icons.send, color: Colors.greenAccent, size: 34)),
+        ]),
+        if (_keyboardOpen)
+          SizedBox(
+              height: 478,
+              child: Container(
+                  color: AGLDemoColors.resolutionBlueColor,
+                  child: VirtualKeyboard(
+                      height: 478,
+                      type: VirtualKeyboardType.Alphanumeric,
+                      textColor: AGLDemoColors.periwinkleColor,
+                      fontSize: 40,
+                      onKeyPress: _key))),
+      ]);
+}

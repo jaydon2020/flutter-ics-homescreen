@@ -17,6 +17,8 @@ class _AppsState extends ConsumerState<Apps> {
         context.flow<AppState>().update((next) => AppState.clock);
       } else if (id == 'calls' || id == 'phone') {
         ref.read(appProvider.notifier).update(AppState.phone);
+      } else if (id == 'messages') {
+        ref.read(appProvider.notifier).update(AppState.messages);
       }
     } else {
       ref.read(appLauncherProvider).startApp(id);

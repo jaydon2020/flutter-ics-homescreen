@@ -32,6 +32,7 @@ enum AppState {
   hvac,
   apps,
   phone,
+  messages,
   media,
   settings,
   splash,

@@ -16,17 +16,21 @@ class AppLauncherList extends Notifier<List<AppLauncherInfo>> {
     icon: 'phone.svg',
     internal: true,
   );
+  final _messages = AppLauncherInfo(
+    id: 'messages', name: 'Messages', icon: 'messages.svg', internal: true,
+  );
 
   @override
   List<AppLauncherInfo> build() {
-    return [_phone];
+    return [_phone, _messages];
   }
 
   void update(List<AppLauncherInfo> newAppList) {
     state = [
       _phone,
+      _messages,
       ...newAppList.where(
-        (app) => !(app.internal && {'calls', 'phone'}.contains(app.id)),
+        (app) => !(app.internal && {'calls', 'phone', 'messages'}.contains(app.id)),
       ),
     ];
   }
