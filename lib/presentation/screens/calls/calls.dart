@@ -1,4 +1,5 @@
 import 'package:flutter_ics_homescreen/export.dart';
+import 'package:flutter_ics_homescreen/presentation/common_widget/agl_text_keyboard.dart';
 import 'package:intl/intl.dart';
 
 enum _PhoneSection { recents, contacts, dial }
@@ -335,7 +336,46 @@ class _ContactsView extends ConsumerStatefulWidget {
 }
 
 class _ContactsViewState extends ConsumerState<_ContactsView> {
+  late final TextEditingController _searchController;
   bool _refreshing = false;
+  bool _keyboardOpen = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController = TextEditingController(text: widget.query);
+  }
+
+  @override
+  void didUpdateWidget(covariant _ContactsView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.query != _searchController.text) {
+      _searchController.value = TextEditingValue(
+        text: widget.query,
+        selection: TextSelection.collapsed(offset: widget.query.length),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _showSearchKeyboard() async {
+    if (_keyboardOpen) return;
+    _keyboardOpen = true;
+    try {
+      await showAglTextKeyboard(
+        context: context,
+        controller: _searchController,
+        onChanged: widget.onQueryChanged,
+      );
+    } finally {
+      _keyboardOpen = false;
+    }
+  }
 
   Future<void> _refreshContacts() async {
     setState(() => _refreshing = true);
@@ -362,7 +402,11 @@ class _ContactsViewState extends ConsumerState<_ContactsView> {
           children: [
             Expanded(
               child: TextField(
-                onChanged: widget.onQueryChanged,
+                controller: _searchController,
+                readOnly: true,
+                showCursor: true,
+                enableInteractiveSelection: false,
+                onTap: _showSearchKeyboard,
                 style: const TextStyle(color: Colors.white, fontSize: 18),
                 decoration: InputDecoration(
                   hintText: 'Search contacts',
