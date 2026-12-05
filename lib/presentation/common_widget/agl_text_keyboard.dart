@@ -6,6 +6,7 @@ Future<void> showAglTextKeyboard({
   required TextEditingController controller,
   ValueChanged<String>? onChanged,
   VoidCallback? onSubmit,
+  VirtualKeyboardType type = VirtualKeyboardType.Alphanumeric,
 }) {
   var shiftEnabled = false;
   final rootContext = homeScaffoldKey.currentContext ?? context;
@@ -66,7 +67,7 @@ Future<void> showAglTextKeyboard({
             height: 478,
             textColor: AGLDemoColors.periwinkleColor,
             fontSize: 40,
-            type: VirtualKeyboardType.Alphanumeric,
+            type: type,
             onKeyPress: handleKey,
           ),
         );

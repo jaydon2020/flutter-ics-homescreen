@@ -1,6 +1,8 @@
 import 'dart:ui';
 
 import 'package:bluez_native/bluez_native.dart';
+import 'package:flutter_ics_homescreen/presentation/common_widget/agl_text_keyboard.dart';
+import 'package:new_virtual_keyboard/virtual_keyboard.dart';
 
 import '../../../../../../../export.dart';
 import 'bluetooth_dialog.dart';
@@ -185,9 +187,25 @@ class _PairingCodeInput extends StatelessWidget {
       ),
       child: TextField(
         controller: controller,
-        autofocus: true,
+        readOnly: true,
+        showCursor: true,
+        onTap: () => showAglTextKeyboard(
+          context: context,
+          controller: controller,
+          type: isPasskey
+              ? VirtualKeyboardType.Numeric
+              : VirtualKeyboardType.Alphanumeric,
+          onChanged: (value) {
+            if (isPasskey && value.length > 6) {
+              controller.value = controller.value.copyWith(
+                text: value.substring(0, 6),
+                selection: const TextSelection.collapsed(offset: 6),
+              );
+            }
+          },
+        ),
         textAlign: TextAlign.center,
-        keyboardType: isPasskey ? TextInputType.number : TextInputType.text,
+        keyboardType: TextInputType.none,
         maxLength: isPasskey ? 6 : null,
         style: GoogleFonts.brunoAce(
           color: Colors.white,
