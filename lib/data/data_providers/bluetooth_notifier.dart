@@ -386,6 +386,8 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
         !wasConnected &&
         state.pairingRequest == null &&
         state.busyAddress != device.address) {
+      // Incoming pairing establishes its link before BlueZ asks the agent for a code.
+      if (state.scanning && !device.paired) return;
       if (!device.paired ||
           !device.trusted ||
           !bluetoothDeviceIsSupported(device)) {
