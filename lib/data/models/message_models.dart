@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:bluez_obex_native/bluez_obex_native.dart';
 
 enum MessagesConnectionStatus { disconnected, connecting, connected, error }
@@ -8,6 +10,18 @@ class MessageItem {
   const MessageItem({required this.props, this.body});
   final BlueZObexMessageProps props;
   final String? body;
+  // BlueZ session prefixes change on reconnect; the handle and metadata do not.
+  String get cacheKey => jsonEncode([
+        props.objectPath.split('/').last,
+        props.folder,
+        props.timestamp,
+        props.senderAddress,
+        props.recipientAddress,
+        props.subject,
+        props.type,
+        props.size,
+      ]);
+  bool get isLocal => props.objectPath.startsWith('local:');
   bool get outgoing =>
       props.sent ||
       props.folder.toLowerCase().contains('sent') ||
@@ -20,6 +34,51 @@ class MessageItem {
       DateTime.fromMillisecondsSinceEpoch(0);
   MessageItem copyWith({BlueZObexMessageProps? props, String? body}) =>
       MessageItem(props: props ?? this.props, body: body ?? this.body);
+
+  Map<String, Object?> toJson() => {
+        'objectPath': props.objectPath,
+        'folder': props.folder,
+        'subject': props.subject,
+        'timestamp': props.timestamp,
+        'sender': props.sender,
+        'senderAddress': props.senderAddress,
+        'replyTo': props.replyTo,
+        'recipient': props.recipient,
+        'recipientAddress': props.recipientAddress,
+        'type': props.type,
+        'size': props.size,
+        'read': props.read,
+        'sent': props.sent,
+        'deleted': props.deleted,
+        'direction': props.direction,
+        'conversationId': props.conversationId,
+        'body': body,
+      };
+
+  factory MessageItem.fromJson(Map<String, dynamic> value) => MessageItem(
+        props: BlueZObexMessageProps(
+          objectPath: value['objectPath'] as String,
+          folder: value['folder'] as String? ?? '',
+          subject: value['subject'] as String? ?? '',
+          timestamp: value['timestamp'] as String? ?? '',
+          sender: value['sender'] as String? ?? '',
+          senderAddress: value['senderAddress'] as String? ?? '',
+          replyTo: value['replyTo'] as String? ?? '',
+          recipient: value['recipient'] as String? ?? '',
+          recipientAddress: value['recipientAddress'] as String? ?? '',
+          type: value['type'] as String? ?? '',
+          size: value['size'] as int? ?? 0,
+          read: value['read'] as bool? ?? false,
+          sent: value['sent'] as bool? ?? false,
+          deleted: value['deleted'] as bool? ?? false,
+          direction: value['direction'] as String? ?? '',
+          conversationId: value['conversationId'] as int? ?? 0,
+        ),
+        body: value['body'] as String?,
+      );
+
+  MessageItem withRead(bool read) =>
+      MessageItem.fromJson({...toJson(), 'read': read});
 }
 
 class MessageThread {
@@ -44,6 +103,8 @@ class MessagesState {
       this.deviceName,
       this.loading = false,
       this.syncing = false,
+      this.loadedCount = 0,
+      this.totalCount = 0,
       this.error,
       this.folder = MessageFolder.all,
       this.threads = const [],
@@ -54,6 +115,8 @@ class MessagesState {
   final String? deviceName;
   final bool loading;
   final bool syncing;
+  final int loadedCount;
+  final int totalCount;
   final String? error;
   final MessageFolder folder;
   final List<MessageThread> threads;
@@ -72,6 +135,8 @@ class MessagesState {
           String? deviceName,
           bool? loading,
           bool? syncing,
+          int? loadedCount,
+          int? totalCount,
           String? error,
           bool clearError = false,
           MessageFolder? folder,
@@ -85,6 +150,8 @@ class MessagesState {
           deviceName: deviceName ?? this.deviceName,
           loading: loading ?? this.loading,
           syncing: syncing ?? this.syncing,
+          loadedCount: loadedCount ?? this.loadedCount,
+          totalCount: totalCount ?? this.totalCount,
           error: clearError ? null : error ?? this.error,
           folder: folder ?? this.folder,
           threads: threads ?? this.threads,

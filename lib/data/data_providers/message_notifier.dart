@@ -9,17 +9,23 @@ import 'package:flutter_ics_homescreen/data/data_providers/phone_data_notifier.d
 import 'package:flutter_ics_homescreen/data/models/message_models.dart';
 import 'package:flutter_ics_homescreen/data/services/bmessage_codec.dart';
 import 'package:flutter_ics_homescreen/data/services/map_obex_backend.dart';
+import 'package:flutter_ics_homescreen/data/services/message_store.dart';
+
+final messageStoreProvider =
+    Provider<MessageStore?>((ref) => MessageStore.forCurrentUser());
 
 class MessageNotifier extends Notifier<MessagesState> {
   MapObexBackend? _backend;
   Directory? _temp;
   StreamSubscription<BlueZObexEvent>? _events;
   Timer? _refreshTimer;
-  final _transfers = <String, BlueZObexTransferProps>{};
   Future<void> _lifecycle = Future.value();
+  Future<void> _operations = Future.value();
+  final _remotePaths = <String>{};
   int _generation = 0;
   int _fileNumber = 0;
   bool _disposed = false;
+  bool _operating = false;
   String? _requestedAddress;
   bool _requestedOpen = false;
 
@@ -28,6 +34,9 @@ class MessageNotifier extends Notifier<MessagesState> {
       generation == _generation &&
       (backend == null || identical(backend, _backend));
 
+  List<MessageItem> get _items =>
+      [for (final thread in state.threads) ...thread.messages];
+
   @override
   MessagesState build() {
     ref.listen(bluetoothProvider, (previous, next) => _syncBluetooth(next));
@@ -35,7 +44,8 @@ class MessageNotifier extends Notifier<MessagesState> {
       _disposed = true;
       ++_generation;
       _refreshTimer?.cancel();
-      unawaited(_lifecycle.then((_) => _disposeNative()));
+      unawaited(
+          _lifecycle.then((_) => _operations).then((_) => _disposeNative()));
     });
     return const MessagesState();
   }
@@ -50,22 +60,26 @@ class MessageNotifier extends Notifier<MessagesState> {
     final device = bluetooth.devices
         .where((d) => pending != null
             ? d.address == pending
-            : d.connected && bluetoothDeviceIsSupported(d))
+            : d.connected &&
+                bluetoothDeviceIsSupported(d) &&
+                !(bluetooth.operation == BluetoothOperation.removing &&
+                    bluetooth.busyAddress == d.address))
         .firstOrNull;
     final address = pending ?? device?.address;
     final open = pending == null && device != null;
     if (address == _requestedAddress && open == _requestedOpen) return;
     if (address == null) {
       unawaited(_disconnect());
-      return;
+    } else {
+      unawaited(_connect(
+          address, device == null ? address : bluetoothDeviceName(device),
+          open: open));
     }
-    unawaited(_connect(
-        address, device == null ? address : bluetoothDeviceName(device),
-        open: open));
   }
 
   Future<void> retry() async {
     final bluetooth = ref.read(bluetoothProvider);
+    if (bluetooth.operation != null) return;
     final device = bluetooth.devices
         .where((d) => d.connected && bluetoothDeviceIsSupported(d))
         .firstOrNull;
@@ -82,6 +96,7 @@ class MessageNotifier extends Notifier<MessagesState> {
     _requestedAddress = address;
     _requestedOpen = open;
     _refreshTimer?.cancel();
+    _remotePaths.clear();
     state = MessagesState(
         status: MessagesConnectionStatus.connecting,
         deviceAddress: address,
@@ -89,6 +104,18 @@ class MessageNotifier extends Notifier<MessagesState> {
         loading: true);
     final task = _lifecycle.then((_) async {
       await _disposeNative();
+      if (!_current(generation)) return;
+      try {
+        final cached = await ref.read(messageStoreProvider)?.load(address) ??
+            <MessageItem>[];
+        if (!_current(generation)) return;
+        state = state.copyWith(threads: _group(cached));
+      } catch (error) {
+        _report(
+            generation,
+            'Saved messages could not be loaded. Refresh to download them again.',
+            error);
+      }
       if (!_current(generation) || !open) return;
       try {
         final backend = ref.read(mapObexBackendFactoryProvider)();
@@ -98,15 +125,7 @@ class MessageNotifier extends Notifier<MessagesState> {
         await backend.open(address).timeout(const Duration(seconds: 15));
         if (!_current(generation, backend)) return;
         _events = backend.events.listen((event) {
-          if (!_current(generation, backend)) return;
-          if (event.type == BlueZObexEventType.transfer &&
-              event.payload is BlueZObexTransferProps) {
-            final transfer = event.payload! as BlueZObexTransferProps;
-            _transfers[transfer.objectPath] = transfer;
-            if (_transfers.length > 32) {
-              _transfers.remove(_transfers.keys.first);
-            }
-          }
+          if (!_current(generation, backend) || _operating) return;
           final added = event.payload is BlueZObexObjectAdded &&
               (event.payload! as BlueZObexObjectAdded).interfaceName ==
                   'org.bluez.obex.Message1';
@@ -120,52 +139,62 @@ class MessageNotifier extends Notifier<MessagesState> {
             });
           }
         }, onError: (Object error) {
-          if (_current(generation, backend)) {
-            state = state.copyWith(error: '$error');
-          }
+          _report(
+              generation,
+              'The phone message service is unavailable. Reconnect the phone and retry.',
+              error);
         }, onDone: () {
           if (_current(generation, backend)) unawaited(_handleServiceLoss());
         });
         state = state.copyWith(
-            status: MessagesConnectionStatus.connected,
-            loading: false,
-            clearError: true);
-        await refresh();
+            status: MessagesConnectionStatus.connected, loading: false);
       } catch (error) {
-        if (_current(generation)) {
-          await _disposeNative();
-          state = state.copyWith(
-              status: MessagesConnectionStatus.error,
-              loading: false,
-              error: 'Message Access unavailable: $error');
-        }
+        if (!_current(generation)) return;
+        await _disposeNative();
+        if (!_current(generation)) return;
+        state = state.copyWith(
+            status: MessagesConnectionStatus.error, loading: false);
+        _report(
+            generation,
+            'Message Access is unavailable. Allow message access on your phone and retry.',
+            error);
       }
     });
     _lifecycle = task.then((_) {}, onError: (Object _, StackTrace __) {});
     await task;
+    if (_current(generation) &&
+        state.status == MessagesConnectionStatus.connected) {
+      await refresh();
+    }
   }
 
   Future<void> _disconnect() async {
     ++_generation;
     _requestedAddress = null;
     _requestedOpen = false;
+    _remotePaths.clear();
     _refreshTimer?.cancel();
     state = const MessagesState();
-    final task = _lifecycle.then((_) => _disposeNative());
+    final operations = _operations;
+    final task =
+        _lifecycle.then((_) => operations).then((_) => _disposeNative());
     _lifecycle = task.then((_) {}, onError: (Object _, StackTrace __) {});
     await task;
   }
 
   Future<void> _handleServiceLoss() async {
     final generation = _generation;
+    final saved = state;
     await _disconnect();
     if (!_disposed &&
         _generation == generation + 1 &&
         _requestedAddress == null) {
-      state = state.copyWith(
-        status: MessagesConnectionStatus.error,
-        error: 'Bluetooth message service disconnected',
-      );
+      state = saved.copyWith(
+          status: MessagesConnectionStatus.error,
+          syncing: false,
+          sending: false,
+          error:
+              'Bluetooth message service disconnected. Reconnect the phone and retry.');
     }
   }
 
@@ -176,65 +205,165 @@ class MessageNotifier extends Notifier<MessagesState> {
     _events = null;
     _backend = null;
     _temp = null;
-    _transfers.clear();
     await events?.cancel();
     try {
       await backend?.close();
     } catch (error) {
       debugPrint('Could not close MAP: $error');
     }
-    if (temp != null && await temp.exists()) await temp.delete(recursive: true);
+    try {
+      if (temp != null && await temp.exists()) {
+        await temp.delete(recursive: true);
+      }
+    } catch (error) {
+      debugPrint('Could not remove MAP temporary files: $error');
+    }
   }
 
-  Future<void> refresh() async {
-    final backend = _backend;
+  Future<void> _queue(Future<void> Function(int, MapObexBackend) operation) {
     final generation = _generation;
-    if (backend == null || state.syncing) return;
-    state = state.copyWith(syncing: true, clearError: true);
-    try {
-      try {
-        await backend.updateInbox();
-      } catch (_) {/* Optional MAP operation. */}
-      await backend.setFolder('/telecom/msg');
-      final inbox = await backend.listMessages('inbox');
-      final sent = await backend.listMessages('sent');
+    final backend = _backend;
+    if (backend == null) return Future.value();
+    final task = _operations.then((_) async {
       if (!_current(generation, backend)) return;
-      final old = {
-        for (final thread in state.threads)
-          for (final item in thread.messages) item.props.objectPath: item
-      };
-      final items = <MessageItem>[
-        for (final props in [...inbox, ...sent])
-          if (!props.deleted)
-            MessageItem(props: props, body: old[props.objectPath]?.body),
-      ];
-      for (final local in old.values
-          .where((item) => item.props.objectPath.startsWith('local:'))) {
-        final confirmed = items.any((item) =>
-            item.outgoing &&
-            item.props.recipientAddress == local.props.recipientAddress &&
-            item.props.subject == local.props.subject &&
-            item.time.difference(local.time).inMinutes.abs() <= 5);
-        if (!confirmed) items.add(local);
+      _operating = true;
+      try {
+        await operation(generation, backend);
+      } finally {
+        _operating = false;
       }
-      state = state.copyWith(
-          threads: _group(items), syncing: false, clearError: true);
+    });
+    _operations = task.then((_) {}, onError: (Object _, StackTrace __) {});
+    return task;
+  }
+
+  void _check(int generation, MapObexBackend backend) {
+    if (!_current(generation, backend)) throw StateError('Phone disconnected');
+  }
+
+  void _report(int generation, String message, Object error) {
+    debugPrint('MAP: $message ($error)');
+    if (_current(generation)) state = state.copyWith(error: message);
+  }
+
+  Future<void> _persist(int generation) async {
+    if (!_current(generation)) return;
+    final address = state.deviceAddress;
+    final store = ref.read(messageStoreProvider);
+    if (address == null) return;
+    try {
+      if (store == null) throw StateError('No user data directory');
+      await store.save(address, _items);
     } catch (error) {
-      if (_current(generation, backend)) {
-        state = state.copyWith(
-            syncing: false, error: 'Could not load messages: $error');
+      _report(
+          generation,
+          'Messages are available, but could not be saved. Check free storage and try Refresh.',
+          error);
+    }
+  }
+
+  Future<List<BlueZObexMessageProps>> _listAll(
+      MapObexBackend backend, String folder, int generation) async {
+    const pageSize = 200;
+    final messages = <String, BlueZObexMessageProps>{};
+    for (var offset = 0; offset < 65536; offset += pageSize) {
+      _check(generation, backend);
+      final page = await backend.listMessages(folder, filters: {
+        'Offset': offset,
+        'MaxCount': pageSize
+      }).timeout(const Duration(seconds: 30));
+      final previousLength = messages.length;
+      for (final props in page) {
+        messages[props.objectPath] = props;
+      }
+      if (page.length < pageSize) return messages.values.toList();
+      if (messages.length == previousLength) {
+        throw StateError('Phone ignored message pagination');
       }
     }
+    throw StateError('Phone message listing exceeded the MAP limit');
+  }
+
+  Future<void> refresh() {
+    if (state.syncing || state.status != MessagesConnectionStatus.connected) {
+      return Future.value();
+    }
+    return _queue((generation, backend) async {
+      state = state.copyWith(syncing: true, clearError: true);
+      try {
+        try {
+          await backend.updateInbox().timeout(const Duration(seconds: 10));
+        } catch (_) {/* Optional MAP operation. */}
+        _check(generation, backend);
+        await backend.setFolder('/telecom/msg');
+        final inbox = await _listAll(backend, 'inbox', generation);
+        final sent = await _listAll(backend, 'sent', generation);
+        _check(generation, backend);
+        final old = {for (final item in _items) item.cacheKey: item};
+        final items = [
+          for (final props in [...inbox, ...sent])
+            if (!props.deleted)
+              MessageItem(
+                  props: props,
+                  body: old[MessageItem(props: props).cacheKey]?.body)
+        ];
+        _remotePaths
+          ..clear()
+          ..addAll(items.map((item) => item.props.objectPath));
+        state = state.copyWith(
+            threads: _group(items),
+            totalCount: items.length,
+            loadedCount: items.where((item) => item.body != null).length);
+        await _persist(generation);
+        var failures = 0;
+        var downloaded = 0;
+        for (final item in items.where((item) => item.body == null)) {
+          _check(generation, backend);
+          try {
+            final body =
+                await _readBody(backend, item.props.objectPath, generation);
+            _check(generation, backend);
+            _replaceMessage(item.props.objectPath,
+                (message) => message.copyWith(body: body));
+            state = state.copyWith(
+                loadedCount:
+                    _items.where((message) => message.body != null).length);
+            downloaded++;
+            if (downloaded % 20 == 0) await _persist(generation);
+          } catch (error) {
+            _check(generation, backend);
+            failures++;
+            debugPrint(
+                'MAP: Could not download ${item.props.objectPath}: $error');
+          }
+        }
+        await _persist(generation);
+        if (failures > 0) {
+          state = state.copyWith(
+              error:
+                  '$failures messages could not be downloaded. Saved messages are available; tap Refresh to retry.');
+        }
+      } catch (error) {
+        _report(
+            generation,
+            'Could not sync messages. Saved messages are available. Check message access on your phone and retry.',
+            error);
+      } finally {
+        if (_current(generation, backend)) {
+          state = state.copyWith(syncing: false);
+        }
+      }
+    });
   }
 
   List<MessageThread> _group(List<MessageItem> items) {
     final grouped = <String, List<MessageItem>>{};
-    for (final item in items) {
+    for (final item in items.where((item) => !item.isLocal)) {
       final peer = item.peerAddress.isNotEmpty
           ? item.peerAddress
           : (item.props.conversationId != 0
               ? 'conversation:${item.props.conversationId}'
-              : item.props.objectPath);
+              : item.cacheKey);
       grouped.putIfAbsent(peer, () => []).add(item);
     }
     final contacts = ref.read(phoneDataProvider);
@@ -246,12 +375,13 @@ class MessageNotifier extends Notifier<MessagesState> {
           : entry.value.last.props.sender;
       if (name.isEmpty && contacts.contactsAddress == state.deviceAddress) {
         final normalized = entry.key.replaceAll(RegExp(r'[^0-9]'), '');
-        for (final contact in contacts.contacts) {
-          if (normalized.isEmpty) break;
-          if (contact.numbers.any((number) =>
-              number.replaceAll(RegExp(r'[^0-9]'), '').endsWith(normalized))) {
-            name = contact.name;
-            break;
+        if (normalized.isNotEmpty) {
+          for (final contact in contacts.contacts) {
+            if (contact.numbers.any((number) =>
+                number.replaceAll(RegExp(r'[^0-9]'), '') == normalized)) {
+              name = contact.name;
+              break;
+            }
           }
         }
       }
@@ -268,176 +398,213 @@ class MessageNotifier extends Notifier<MessagesState> {
   }
 
   void clearSelection() => state = state.copyWith(clearSelection: true);
-
+  void clearError() => state = state.copyWith(clearError: true);
   void setFolder(MessageFolder folder) =>
       state = state.copyWith(folder: folder);
 
   Future<void> selectThread(String threadId) async {
-    state = state.copyWith(selectedThreadId: threadId);
+    state = state.copyWith(selectedThreadId: threadId, clearError: true);
+    final generation = _generation;
     final thread = state.selectedThread;
     if (thread == null) return;
     for (final item in thread.messages) {
-      if (item.body == null) await _fetchBody(item.props.objectPath);
-      if (!item.outgoing && !item.props.read) {
+      if (!_current(generation) || state.selectedThreadId != threadId) return;
+      if (!item.outgoing &&
+          !item.props.read &&
+          item.body != null &&
+          _remotePaths.contains(item.props.objectPath)) {
         await toggleRead(item.props.objectPath, true);
       }
     }
   }
 
-  Future<void> _fetchBody(String path) async {
-    final backend = _backend;
-    final temp = _temp;
-    final generation = _generation;
-    if (backend == null || temp == null) return;
+  Future<String> _readBody(
+      MapObexBackend backend, String path, int generation) async {
+    final temp = _temp!;
     final file = File('${temp.path}/message-${_fileNumber++}.bmsg');
     try {
-      final transfer = await backend.getMessage(path, file.path);
-      await _awaitTransfer(backend, transfer.transferPath, generation);
-      final message = BMessageCodec.parse(await file.readAsString());
-      if (!_current(generation, backend)) return;
-      _replaceMessage(path, (item) => item.copyWith(body: message.body));
-    } catch (error) {
-      if (_current(generation, backend)) {
-        state = state.copyWith(error: 'Could not open message: $error');
-      }
+      await _transfer(
+          backend, () => backend.getMessage(path, file.path), generation);
+      _check(generation, backend);
+      return BMessageCodec.parse(await file.readAsString()).body;
     } finally {
+      await _removeTemporaryFile(file);
+    }
+  }
+
+  Future<void> _removeTemporaryFile(File file) async {
+    try {
       if (await file.exists()) await file.delete();
+    } catch (error) {
+      debugPrint('Could not remove MAP transfer file: $error');
     }
   }
 
-  Future<void> _awaitTransfer(
-      MapObexBackend backend, String path, int generation) async {
+  /// Subscribe before starting; obexd can finish and remove a transfer before the method returns.
+  Future<void> _transfer(MapObexBackend backend,
+      Future<BlueZObexTransferResult> Function() start, int generation) async {
+    final statuses = <String, String>{};
+    void record(String path, String status) {
+      if (status.isEmpty) return;
+      final previous = statuses[path];
+      if (previous == 'complete' ||
+          previous == 'error' ||
+          previous == 'failed' ||
+          previous == 'cancelled') {
+        return;
+      }
+      statuses[path] = status;
+    }
+
+    final subscription = backend.events.listen((event) {
+      if (event.payload is BlueZObexTransferProps) {
+        final props = event.payload! as BlueZObexTransferProps;
+        record(props.objectPath, props.status);
+      }
+    }, onError: (Object _) {});
+    String? path;
     try {
-      await _awaitTransferPolling(backend, path, generation);
+      final result = await start().timeout(const Duration(seconds: 30));
+      path = result.transferPath;
+      if (path.isEmpty) throw StateError('Transfer did not start');
+      for (final property in result.properties) {
+        if (property.key == 'Status') record(path, property.value);
+      }
+      final deadline = DateTime.now().add(const Duration(seconds: 60));
+      while (DateTime.now().isBefore(deadline)) {
+        _check(generation, backend);
+        final status = statuses[path];
+        if (status == 'complete') return;
+        if (status == 'error' || status == 'failed' || status == 'cancelled') {
+          throw StateError('Transfer failed');
+        }
+        try {
+          final props = await backend
+              .transferProperties(path)
+              .timeout(const Duration(seconds: 5));
+          record(path, props.status);
+        } catch (_) {
+          // Allow already queued completion events to arrive before declaring failure.
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+          if (statuses[path] == 'complete') return;
+          rethrow;
+        }
+        if (statuses[path] == 'complete') return;
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+      throw TimeoutException('Transfer completion was not confirmed');
+    } catch (_) {
+      if (path != null && _current(generation, backend)) {
+        try {
+          await backend.cancelTransfer(path);
+        } catch (_) {/* It may already be removed. */}
+      }
+      rethrow;
     } finally {
-      _transfers.remove(path);
+      await subscription.cancel();
     }
   }
 
-  Future<void> _awaitTransferPolling(
-      MapObexBackend backend, String path, int generation) async {
-    if (path.isEmpty) return;
-    final deadline = DateTime.now().add(const Duration(seconds: 60));
-    while (_current(generation, backend) && DateTime.now().isBefore(deadline)) {
-      final BlueZObexTransferProps props;
-      try {
-        props = await backend.transferProperties(path);
-      } catch (_) {
-        final eventProps = _transfers[path];
-        if (eventProps?.status == 'complete') return;
-        rethrow;
-      }
-      if (props.status == 'complete') return;
-      if (props.status == 'error') throw StateError('OBEX transfer failed');
-      final eventProps = _transfers[path];
-      if (eventProps?.status == 'complete') return;
-      if (eventProps?.status == 'error') {
-        throw StateError('OBEX transfer failed');
-      }
-      await Future<void>.delayed(const Duration(milliseconds: 250));
-    }
-    if (!_current(generation, backend)) throw StateError('Phone disconnected');
-    await backend.cancelTransfer(path);
-    throw TimeoutException('OBEX transfer timed out');
-  }
-
-  void _replaceMessage(String path, MessageItem Function(MessageItem) update) {
-    final items = [
-      for (final thread in state.threads)
-        for (final item in thread.messages)
+  void _replaceMessage(String path, MessageItem Function(MessageItem) update) =>
+      state = state.copyWith(
+          threads: _group([
+        for (final item in _items)
           item.props.objectPath == path ? update(item) : item
-    ];
-    state = state.copyWith(threads: _group(items));
-  }
+      ]));
 
-  Future<void> toggleRead(String objectPath, bool read) async {
-    final backend = _backend;
-    final generation = _generation;
-    if (backend == null) return;
-    try {
-      await backend.setMessageRead(objectPath, read);
-      if (_current(generation, backend)) await refresh();
-    } catch (error) {
-      if (_current(generation, backend)) {
-        state = state.copyWith(error: 'Could not mark message: $error');
-      }
-    }
-  }
+  Future<void> toggleRead(String objectPath, bool read) =>
+      _queue((generation, backend) async {
+        if (!_remotePaths.contains(objectPath)) {
+          state = state.copyWith(
+              error: 'Refresh messages before changing read status.');
+          return;
+        }
+        try {
+          await backend.setMessageRead(objectPath, read);
+          _check(generation, backend);
+          _replaceMessage(objectPath, (item) => item.withRead(read));
+          await _persist(generation);
+        } catch (error) {
+          _report(
+              generation,
+              'Could not change read status. Refresh messages and try again.',
+              error);
+        }
+      });
 
-  Future<void> deleteMessage(String objectPath) async {
-    final backend = _backend;
-    final generation = _generation;
-    if (backend == null) return;
-    try {
-      await backend.setMessageDeleted(objectPath, true);
-      if (_current(generation, backend)) {
-        state = state.copyWith(
-            threads: _group([
-          for (final thread in state.threads)
-            for (final item in thread.messages)
-              if (item.props.objectPath != objectPath) item,
-        ]));
-      }
-    } catch (error) {
-      if (_current(generation, backend)) {
-        state = state.copyWith(error: 'Could not delete message: $error');
-      }
-    }
-  }
+  Future<void> deleteMessage(String objectPath) =>
+      _queue((generation, backend) async {
+        if (!_remotePaths.contains(objectPath)) {
+          state = state.copyWith(
+              error: 'Refresh messages before deleting this message.');
+          return;
+        }
+        try {
+          await backend.setMessageDeleted(objectPath, true);
+          _check(generation, backend);
+          state = state.copyWith(
+              threads: _group(_items
+                  .where((item) => item.props.objectPath != objectPath)
+                  .toList()),
+              clearError: true);
+          _remotePaths.remove(objectPath);
+          await _persist(generation);
+        } catch (error) {
+          _report(
+              generation,
+              'Could not delete this message. Refresh messages and try again.',
+              error);
+        }
+      });
 
   Future<bool> sendReply(
       {required String recipientAddress,
       required String body,
       String? messageType}) async {
-    final backend = _backend;
-    final temp = _temp;
-    final generation = _generation;
-    if (backend == null ||
-        temp == null ||
-        state.sending ||
-        body.trim().isEmpty) {
+    if (state.sending || body.trim().isEmpty) return false;
+    if (_backend == null ||
+        state.status != MessagesConnectionStatus.connected) {
+      state = state.copyWith(
+          error: 'Message not sent. Connect your phone and try again.');
+      return false;
+    }
+    if (recipientAddress.trim().isEmpty) {
+      state = state.copyWith(
+          error: 'Message not sent. This conversation has no reply address.');
       return false;
     }
     state = state.copyWith(sending: true, clearError: true);
-    final file = File('${temp.path}/reply-${_fileNumber++}.bmsg');
-    try {
-      await file.writeAsString(BMessageCodec.build(
-          recipientAddress: recipientAddress,
-          body: body,
-          type: messageType ?? 'SMS_GSM'));
-      final transfer = await backend.pushMessage(file.path, 'outbox');
-      await _awaitTransfer(backend, transfer.transferPath, generation);
-      if (!_current(generation, backend)) return false;
-      final local = MessageItem(
-        props: BlueZObexMessageProps(
-          objectPath: 'local:${DateTime.now().microsecondsSinceEpoch}',
-          folder: 'sent',
-          recipientAddress: recipientAddress,
-          subject: body,
-          timestamp: DateTime.now().toIso8601String(),
-          sent: true,
-          read: true,
-          type: messageType ?? 'SMS_GSM',
-        ),
-        body: body,
-      );
-      state = state.copyWith(
-          threads: _group([
-        for (final thread in state.threads) ...thread.messages,
-        local,
-      ]));
-      state = state.copyWith(sending: false);
-      await refresh();
-      return true;
-    } catch (error) {
-      if (_current(generation, backend)) {
-        state = state.copyWith(
-            sending: false, error: 'Could not send message: $error');
+    var sent = false;
+    final generation = _generation;
+    await _queue((generation, backend) async {
+      final file = File('${_temp!.path}/reply-${_fileNumber++}.bmsg');
+      try {
+        await file.writeAsString(BMessageCodec.build(
+            recipientAddress: recipientAddress,
+            body: body,
+            type: messageType ?? 'SMS_GSM'));
+        _check(generation, backend);
+        await backend.setFolder('/telecom/msg');
+        await _transfer(
+            backend,
+            () => backend.pushMessage(file.path, 'outbox',
+                args: {'Transparent': false, 'Retry': false}),
+            generation);
+        _check(generation, backend);
+        sent = true;
+      } catch (error) {
+        _report(
+            generation,
+            'Message not sent: the phone did not confirm sending. Check the phone before retrying.',
+            error);
+      } finally {
+        await _removeTemporaryFile(file);
+        if (_current(generation)) state = state.copyWith(sending: false);
       }
-      return false;
-    } finally {
-      if (await file.exists()) await file.delete();
-    }
+    });
+    // Only real phone messages appear in the conversation; never invent a local BlueZ path.
+    if (sent && _current(generation)) await refresh();
+    return sent;
   }
 }
 

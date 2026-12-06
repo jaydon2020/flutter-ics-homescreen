@@ -14,6 +14,19 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
   bool _keyboardOpen = false;
   bool _shift = false;
 
+  void _back() {
+    if (ref.read(messagesProvider).selectedThreadId != null) {
+      setState(() {
+        _keyboardOpen = false;
+        _draft = '';
+        _shift = false;
+      });
+      ref.read(messagesProvider.notifier).clearSelection();
+    } else {
+      ref.read(appProvider.notifier).update(AppState.apps);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -49,6 +62,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
 
   Future<void> _send() async {
     final thread = ref.read(messagesProvider).selectedThread;
+    final deviceAddress = ref.read(messagesProvider).deviceAddress;
     final body = _draft.trim();
     if (thread == null ||
         thread.address.isEmpty ||
@@ -64,6 +78,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
         );
     if (!mounted) return;
     if (sent &&
+        ref.read(messagesProvider).deviceAddress == deviceAddress &&
         ref.read(messagesProvider).selectedThreadId == thread.id &&
         _draft.trim() == body) {
       setState(() {
@@ -76,13 +91,19 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(messagesProvider);
+    ref.listen(messagesProvider.select((value) => value.deviceAddress),
+        (previous, next) {
+      if (previous != next) {
+        setState(() {
+          _draft = '';
+          _keyboardOpen = false;
+          _shift = false;
+        });
+      }
+    });
     final thread = state.selectedThread;
     return Column(children: [
-      CommonTitle(
-          title: 'Messages',
-          hasBackButton: true,
-          onPressed: () =>
-              ref.read(appProvider.notifier).update(AppState.apps)),
+      CommonTitle(title: 'Messages', hasBackButton: true, onPressed: _back),
       Expanded(
           child: Padding(
         padding: const EdgeInsets.fromLTRB(120, 20, 28, 150),
@@ -96,22 +117,59 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                     style: const TextStyle(color: Colors.white, fontSize: 26),
                     overflow: TextOverflow.ellipsis)),
             IconButton(
-                tooltip: 'Refresh messages',
-                onPressed: state.status == MessagesConnectionStatus.connected
-                    ? () => ref.read(messagesProvider.notifier).refresh()
-                    : null,
+                tooltip: state.status == MessagesConnectionStatus.connected
+                    ? 'Refresh messages'
+                    : 'Retry message connection',
+                onPressed: state.syncing ||
+                        state.status == MessagesConnectionStatus.connecting
+                    ? null
+                    : () => state.status == MessagesConnectionStatus.connected
+                        ? ref.read(messagesProvider.notifier).refresh()
+                        : ref.read(messagesProvider.notifier).retry(),
                 icon: const Icon(Icons.refresh,
                     color: AGLDemoColors.periwinkleColor, size: 34)),
           ]),
-          if (state.syncing) const LinearProgressIndicator(),
+          if (state.threads.isNotEmpty &&
+              state.status != MessagesConnectionStatus.connected)
+            const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                    'Showing saved messages. Connect Message Access to send or change messages.',
+                    style: TextStyle(
+                        color: AGLDemoColors.periwinkleColor, fontSize: 18))),
+          if (state.syncing) ...[
+            const LinearProgressIndicator(),
+            Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                    'Saving messages: ${state.loadedCount} / ${state.totalCount}',
+                    style: const TextStyle(
+                        color: AGLDemoColors.periwinkleColor, fontSize: 18))),
+          ],
           if (state.error != null)
             Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Text(state.error!,
-                    style: const TextStyle(
-                        color: Colors.orangeAccent, fontSize: 20))),
+                child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.error_outline,
+                          color: Colors.orangeAccent, size: 28),
+                      const SizedBox(width: 12),
+                      Expanded(
+                          child: Text(state.error!,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                  color: Colors.orangeAccent, fontSize: 20))),
+                      IconButton(
+                          tooltip: 'Dismiss message error',
+                          onPressed: () =>
+                              ref.read(messagesProvider.notifier).clearError(),
+                          icon: const Icon(Icons.close, color: Colors.white)),
+                    ])),
           const SizedBox(height: 16),
-          if (state.status == MessagesConnectionStatus.connected &&
+          if ((state.status == MessagesConnectionStatus.connected ||
+                  state.threads.isNotEmpty) &&
               thread == null)
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
@@ -139,17 +197,23 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
               ]),
             ),
           Expanded(
-              child: switch (state.status) {
-            MessagesConnectionStatus.disconnected => _status(
-                'Connect a Bluetooth phone with Message Access enabled.', true),
-            MessagesConnectionStatus.connecting =>
-              _status('Connecting to messages…', false),
-            MessagesConnectionStatus.error => _status(
-                'Message Access is unavailable. Check permission on your phone.',
-                true),
-            MessagesConnectionStatus.connected =>
-              thread == null ? _threads(state) : _conversation(state, thread),
-          }),
+              child: state.threads.isNotEmpty
+                  ? (thread == null
+                      ? _threads(state)
+                      : _conversation(state, thread))
+                  : switch (state.status) {
+                      MessagesConnectionStatus.disconnected => _status(
+                          'Connect a Bluetooth phone with Message Access enabled.',
+                          true),
+                      MessagesConnectionStatus.connecting =>
+                        _status('Connecting to messages…', false),
+                      MessagesConnectionStatus.error => _status(
+                          'Message Access is unavailable. Check permission on your phone.',
+                          true),
+                      MessagesConnectionStatus.connected => thread == null
+                          ? _threads(state)
+                          : _conversation(state, thread),
+                    }),
         ]),
       )),
     ]);
@@ -261,18 +325,6 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
   Widget _conversation(MessagesState state, MessageThread thread) =>
       Column(children: [
         Row(children: [
-          IconButton(
-              tooltip: 'Back to conversations',
-              onPressed: () {
-                setState(() {
-                  _keyboardOpen = false;
-                  _draft = '';
-                });
-                ref.read(messagesProvider.notifier).clearSelection();
-              },
-              icon:
-                  const Icon(Icons.arrow_back, color: Colors.white, size: 32)),
-          const SizedBox(width: 8),
           Expanded(
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -310,7 +362,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                                     Text(
                                         item.body ??
                                             (item.props.subject.isEmpty
-                                                ? 'Loading message…'
+                                                ? 'Message not downloaded. Tap Refresh to retry.'
                                                 : item.props.subject),
                                         style: const TextStyle(
                                             color: Colors.white, fontSize: 23)),
@@ -327,22 +379,33 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                                         children: [
                                           if (!item.outgoing)
                                             TextButton(
-                                                onPressed: () => ref
-                                                    .read(messagesProvider
-                                                        .notifier)
-                                                    .toggleRead(
-                                                        item.props.objectPath,
-                                                        !item.props.read),
+                                                onPressed: state.status !=
+                                                            MessagesConnectionStatus
+                                                                .connected ||
+                                                        state.syncing
+                                                    ? null
+                                                    : () => ref
+                                                        .read(messagesProvider
+                                                            .notifier)
+                                                        .toggleRead(
+                                                            item.props
+                                                                .objectPath,
+                                                            !item.props.read),
                                                 child: Text(item.props.read
                                                     ? 'Mark unread'
                                                     : 'Mark read')),
                                           IconButton(
                                               tooltip: 'Delete message',
-                                              onPressed: () => ref
-                                                  .read(
-                                                      messagesProvider.notifier)
-                                                  .deleteMessage(
-                                                      item.props.objectPath),
+                                              onPressed: state.status !=
+                                                          MessagesConnectionStatus
+                                                              .connected ||
+                                                      state.syncing
+                                                  ? null
+                                                  : () => ref
+                                                      .read(messagesProvider
+                                                          .notifier)
+                                                      .deleteMessage(item
+                                                          .props.objectPath),
                                               icon: const Icon(
                                                   Icons.delete_outline,
                                                   color: Colors.white)),
@@ -388,22 +451,48 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
               tooltip: 'Send reply',
               onPressed: _draft.trim().isEmpty ||
                       state.sending ||
+                      state.syncing ||
+                      state.status != MessagesConnectionStatus.connected ||
                       thread.address.isEmpty
                   ? null
                   : _send,
-              icon:
-                  const Icon(Icons.send, color: Colors.greenAccent, size: 34)),
+              icon: state.sending
+                  ? const SizedBox(
+                      width: 28, height: 28, child: CircularProgressIndicator())
+                  : const Icon(Icons.send,
+                      color: Colors.greenAccent, size: 34)),
         ]),
         if (_keyboardOpen)
-          SizedBox(
-              height: 478,
-              child: Container(
+          Container(
+              margin: const EdgeInsets.only(top: 24, bottom: 16),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              decoration: BoxDecoration(
                   color: AGLDemoColors.resolutionBlueColor,
-                  child: VirtualKeyboard(
-                      height: 478,
-                      type: VirtualKeyboardType.Alphanumeric,
-                      textColor: AGLDemoColors.periwinkleColor,
-                      fontSize: 40,
-                      onKeyPress: _key))),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                      color: AGLDemoColors.periwinkleColor
+                          .withValues(alpha: 0.35))),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Row(children: [
+                  const Padding(
+                      padding: EdgeInsets.only(left: 8),
+                      child: Text('Reply keyboard',
+                          style: TextStyle(
+                              color: AGLDemoColors.periwinkleColor,
+                              fontSize: 18))),
+                  const Spacer(),
+                  IconButton(
+                      tooltip: 'Hide reply keyboard',
+                      onPressed: () => setState(() => _keyboardOpen = false),
+                      icon:
+                          const Icon(Icons.keyboard_hide, color: Colors.white)),
+                ]),
+                VirtualKeyboard(
+                    height: 400,
+                    type: VirtualKeyboardType.Alphanumeric,
+                    textColor: AGLDemoColors.periwinkleColor,
+                    fontSize: 40,
+                    onKeyPress: _key),
+              ])),
       ]);
 }

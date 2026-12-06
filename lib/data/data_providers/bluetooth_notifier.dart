@@ -677,6 +677,14 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
           'contacts could not be deleted: $error',
         );
       }
+      try {
+        await ref.read(messageStoreProvider)?.remove(device.address);
+      } catch (error) {
+        _reportError(
+          '${bluetoothDeviceName(device)} was forgotten, but its saved '
+          'messages could not be deleted: $error',
+        );
+      }
       final connected = _devices.values.where((d) => d.connected).firstOrNull;
       if (connected == null) {
         await _unblockAllDevices();
