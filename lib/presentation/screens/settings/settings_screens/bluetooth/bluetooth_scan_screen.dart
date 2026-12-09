@@ -1,7 +1,6 @@
 import 'package:flutter_ics_homescreen/export.dart';
 
 import 'widgets/bluetooth_demo_content.dart';
-import 'widgets/bluetooth_pairing_request.dart';
 import 'widgets/bluetooth_scan_content.dart';
 
 class BluetoothScanPage extends ConsumerWidget {
@@ -17,10 +16,6 @@ class BluetoothScanPage extends ConsumerWidget {
       return const Scaffold(body: BluetoothDemoContent());
     }
 
-    return const Scaffold(
-      body: Stack(
-        children: [BluetoothScanContent(), BluetoothPairingRequest()],
-      ),
-    );
+    return const Scaffold(body: BluetoothScanContent());
   }
 }

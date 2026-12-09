@@ -27,7 +27,6 @@ class MessageNotifier extends Notifier<MessagesState> {
   bool _disposed = false;
   bool _operating = false;
   String? _requestedAddress;
-  bool _requestedOpen = false;
 
   bool _current(int generation, [MapObexBackend? backend]) =>
       !_disposed &&
@@ -54,47 +53,30 @@ class MessageNotifier extends Notifier<MessagesState> {
 
   void _syncBluetooth(BluetoothState bluetooth) {
     if (_disposed) return;
-    final pending = bluetooth.operation == BluetoothOperation.connecting
-        ? bluetooth.busyAddress
-        : null;
-    final device = bluetooth.devices
-        .where((d) => pending != null
-            ? d.address == pending
-            : d.connected &&
-                bluetoothDeviceIsSupported(d) &&
-                !(bluetooth.operation == BluetoothOperation.removing &&
-                    bluetooth.busyAddress == d.address))
-        .firstOrNull;
-    final address = pending ?? device?.address;
-    final open = pending == null && device != null;
-    if (address == _requestedAddress && open == _requestedOpen) return;
+    final device = bluetooth.connectedPhone;
+    final address = device?.address;
+    if (address == _requestedAddress) return;
     if (address == null) {
       unawaited(_disconnect());
     } else {
-      unawaited(_connect(
-          address, device == null ? address : bluetoothDeviceName(device),
-          open: open));
+      unawaited(_connect(address, bluetoothDeviceName(device!)));
     }
   }
 
   Future<void> retry() async {
     final bluetooth = ref.read(bluetoothProvider);
     if (bluetooth.operation != null) return;
-    final device = bluetooth.devices
-        .where((d) => d.connected && bluetoothDeviceIsSupported(d))
-        .firstOrNull;
+    final device = bluetooth.connectedPhone;
     if (device == null) {
       _syncBluetooth(bluetooth);
       return;
     }
-    await _connect(device.address, bluetoothDeviceName(device), open: true);
+    await _connect(device.address, bluetoothDeviceName(device));
   }
 
-  Future<void> _connect(String address, String name,
-      {required bool open}) async {
+  Future<void> _connect(String address, String name) async {
     final generation = ++_generation;
     _requestedAddress = address;
-    _requestedOpen = open;
     _refreshTimer?.cancel();
     _remotePaths.clear();
     state = MessagesState(
@@ -116,7 +98,7 @@ class MessageNotifier extends Notifier<MessagesState> {
             'Saved messages could not be loaded. Refresh to download them again.',
             error);
       }
-      if (!_current(generation) || !open) return;
+      if (!_current(generation)) return;
       try {
         final backend = ref.read(mapObexBackendFactoryProvider)();
         _backend = backend;
@@ -171,7 +153,6 @@ class MessageNotifier extends Notifier<MessagesState> {
   Future<void> _disconnect() async {
     ++_generation;
     _requestedAddress = null;
-    _requestedOpen = false;
     _remotePaths.clear();
     _refreshTimer?.cancel();
     state = const MessagesState();

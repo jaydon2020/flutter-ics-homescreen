@@ -26,7 +26,6 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
   int _generation = 0;
   bool _disposed = false;
   String? _requestedAddress;
-  bool _requestSession = false;
   CachedPhonebook? _cachedPhonebook;
   Future<void> _lifecycle = Future.value();
   Future<void> _pbap = Future.value();
@@ -72,29 +71,16 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
 
   void _syncBluetooth(BluetoothState bluetooth) {
     if (_disposed) return;
-    final pending = bluetooth.operation == BluetoothOperation.connecting
-        ? bluetooth.busyAddress
-        : null;
-    final device = bluetooth.devices
-        .where(
-          (device) => pending != null
-              ? device.address == pending
-              : device.connected && bluetoothDeviceIsSupported(device),
-        )
-        .firstOrNull;
-    final address = pending ?? device?.address;
-    // Pairing establishes a temporary link which BlueZ then resets. Load the
-    // cache now, but open PBAP only once that connection sequence finishes.
-    final openSession = pending == null && device != null;
-    if (address == _requestedAddress && openSession == _requestSession) return;
+    final device = bluetooth.connectedPhone;
+    final address = device?.address;
+    if (address == _requestedAddress) return;
     if (address == null) {
       unawaited(_disconnect());
     } else {
       unawaited(
         _connect(
           address,
-          device == null ? address : bluetoothDeviceName(device),
-          openSession: openSession,
+          bluetoothDeviceName(device!),
         ),
       );
     }
@@ -102,11 +88,7 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
 
   Future<void> retry() async {
     final bluetooth = ref.read(bluetoothProvider);
-    final connected = bluetooth.devices
-        .where(
-          (device) => device.connected && bluetoothDeviceIsSupported(device),
-        )
-        .firstOrNull;
+    final connected = bluetooth.connectedPhone;
     if (connected == null) {
       _syncBluetooth(bluetooth);
       return;
@@ -121,13 +103,11 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
   Future<void> _connect(
     String address,
     String name, {
-    bool openSession = true,
     bool forceContacts = false,
   }) async {
     final generation = ++_generation;
     _transferSnapshots.clear();
     _requestedAddress = address;
-    _requestSession = openSession;
     state = PhoneDataState(
       status: PhoneConnectionStatus.connecting,
       deviceAddress: address,
@@ -141,7 +121,7 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
       await _disposeNative();
       if (!_isCurrent(generation)) return;
       await cachedContacts;
-      if (!_isCurrent(generation) || !openSession) return;
+      if (!_isCurrent(generation)) return;
       try {
         final backend = ref.read(obexBackendFactoryProvider)();
         _backend = backend;
@@ -179,7 +159,7 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
     _lifecycle = task.then((_) {}, onError: (Object _, StackTrace __) {});
     try {
       await task;
-      if (!_isCurrent(generation) || !openSession) return;
+      if (!_isCurrent(generation)) return;
       await refreshContacts(force: forceContacts);
       if (!_isCurrent(generation)) return;
       await refreshRecents();
@@ -197,7 +177,6 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
     ++_generation;
     _transferSnapshots.clear();
     _requestedAddress = null;
-    _requestSession = false;
     state = const PhoneDataState();
     final task = _lifecycle.then((_) => _disposeNative());
     _lifecycle = task.then((_) {}, onError: (Object _, StackTrace __) {});

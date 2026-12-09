@@ -77,7 +77,7 @@ class _BluetoothPairingRequestState
     return Positioned.fill(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
-        child: ColoredBox(
+        child: Material(
           color: const Color(0xB20A1238),
           child: Column(children: [
             Expanded(

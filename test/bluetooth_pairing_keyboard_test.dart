@@ -73,12 +73,24 @@ void main() {
       await tester.pumpWidget(UncontrolledProviderScope(
           container: container,
           child: const MaterialApp(
-              home: Scaffold(
-                  body: Stack(children: [BluetoothPairingRequest()])))));
+              home: Stack(children: [
+            Scaffold(
+                bottomNavigationBar: SizedBox(
+                    height: 150, child: Center(child: Text('Navigation')))),
+            BluetoothPairingRequest(),
+          ]))));
       await tester.runAsync(() => GoogleFonts.pendingFonts());
       await tester.pumpAndSettle();
       final keyboard = find.byKey(const ValueKey('agl-numeric-keyboard'));
       expect(keyboard, findsOneWidget);
+      // The last row must receive taps even over the underlying navigation.
+      expect(tester.getBottomRight(find.text('Done')).dy, lessThan(1920));
+      await tester.tap(find.descendant(of: keyboard, matching: find.text('0')));
+      await tester.pump();
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          '0');
+      await tester.tap(find.byIcon(Icons.backspace_outlined));
+      await tester.pump();
       expect(
           tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
           isTrue);

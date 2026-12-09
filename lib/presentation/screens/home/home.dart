@@ -1,6 +1,7 @@
 import 'package:flutter_ics_homescreen/export.dart';
 
 import '../../common_widget/voice_assistant_button.dart';
+import '../settings/settings_screens/bluetooth/widgets/bluetooth_pairing_request.dart';
 // import 'package:media_kit_video/media_kit_video.dart';
 
 // Both backgrounds are authored at the 1080x1920 design resolution. They are
@@ -56,50 +57,53 @@ class HomeScreenState extends ConsumerState<HomeScreen> {
       final bool disableBkgAnimation =
           ref.watch(appConfigProvider).disableBkgAnimation;
       final bool plainBackground = ref.watch(appConfigProvider).plainBackground;
-      return Scaffold(
-        key: homeScaffoldKey,
-        extendBody: true,
-        extendBodyBehindAppBar: true,
-        appBar: const CustomTopBar(),
-        body: Stack(
-          children: [
-            if (!disableBkgAnimation)
-              Positioned.fill(child: ref.watch(bkgAnimationProvider))
-            else if (!plainBackground)
-              Positioned.fill(child: ref.watch(bkgImageProvider)),
-            FlowBuilder<AppState>(
-              state: appState,
-              onGeneratePages: onGenerateAppViewPages,
-              observers: [
-                HeroController(),
-              ],
-            ),
-            if (appState != AppState.splash)
-              Positioned(
-                top: 0,
-                bottom: 0,
-                child: Container(
-                    padding: const EdgeInsets.only(left: 8),
-                    height: 500,
-                    child: const VolumeFanControl()),
+      return Stack(children: [
+        Scaffold(
+          key: homeScaffoldKey,
+          extendBody: true,
+          extendBodyBehindAppBar: true,
+          appBar: const CustomTopBar(),
+          body: Stack(
+            children: [
+              if (!disableBkgAnimation)
+                Positioned.fill(child: ref.watch(bkgAnimationProvider))
+              else if (!plainBackground)
+                Positioned.fill(child: ref.watch(bkgImageProvider)),
+              FlowBuilder<AppState>(
+                state: appState,
+                onGeneratePages: onGenerateAppViewPages,
+                observers: [
+                  HeroController(),
+                ],
               ),
-            //   Voice Assistant Button
-            if (appState != AppState.splash &&
-                ref.watch(voiceAssistantStateProvider
-                    .select((value) => value.isVoiceAssistantEnable)))
-              Positioned(
-                top: MediaQuery.of(context).size.height * 0.82,
-                child: Container(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: const VoiceAssistantButton()),
-              ),
-            const IncomingCallOverlay(),
-            const OngoingCallOverlay(),
-          ],
+              if (appState != AppState.splash)
+                Positioned(
+                  top: 0,
+                  bottom: 0,
+                  child: Container(
+                      padding: const EdgeInsets.only(left: 8),
+                      height: 500,
+                      child: const VolumeFanControl()),
+                ),
+              //   Voice Assistant Button
+              if (appState != AppState.splash &&
+                  ref.watch(voiceAssistantStateProvider
+                      .select((value) => value.isVoiceAssistantEnable)))
+                Positioned(
+                  top: MediaQuery.of(context).size.height * 0.82,
+                  child: Container(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: const VoiceAssistantButton()),
+                ),
+              const IncomingCallOverlay(),
+              const OngoingCallOverlay(),
+            ],
+          ),
+          bottomNavigationBar:
+              appState == AppState.splash ? null : const CustomBottomBar(),
         ),
-        bottomNavigationBar:
-            appState == AppState.splash ? null : const CustomBottomBar(),
-      );
+        const BluetoothPairingRequest(),
+      ]);
     });
   }
 }

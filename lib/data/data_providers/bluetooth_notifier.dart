@@ -136,6 +136,17 @@ class BluetoothState {
   final BluetoothOperation? operation;
   final BlueZAgentRequest? pairingRequest;
 
+  /// A pairing link is temporary; consumers must wait for connection completion.
+  BlueZDevice? get connectedPhone => devices
+      .where((device) =>
+          device.paired &&
+          device.connected &&
+          bluetoothDeviceIsSupported(device) &&
+          device.address != busyAddress &&
+          device.address != disconnectingAddress &&
+          device.objectPath != pairingRequest?.devicePath)
+      .firstOrNull;
+
   bool get pairingLimitReached =>
       bluetoothPairingLimitReached(devices.where((d) => d.paired).length);
 

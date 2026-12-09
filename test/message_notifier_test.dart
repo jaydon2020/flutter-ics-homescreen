@@ -173,6 +173,7 @@ void main() {
             address: 'AA:BB',
             name: 'Phone A',
             connected: true,
+            paired: true,
             uuids: [bluetoothMapMessageAccessServerUuid]));
     (container.read(bluetoothProvider.notifier) as FakeBluetooth)
         .publish(BluetoothState(devices: [device]));
@@ -226,6 +227,7 @@ void main() {
             objectPath: '/device/$address',
             address: address,
             connected: true,
+            paired: true,
             uuids: const [bluetoothMapMessageAccessServerUuid]));
     final bluetooth =
         container.read(bluetoothProvider.notifier) as FakeBluetooth;
@@ -260,6 +262,7 @@ void main() {
             objectPath: '/device',
             address: 'AA:BB',
             connected: true,
+            paired: true,
             uuids: [bluetoothMapMessageAccessServerUuid]));
     (container.read(bluetoothProvider.notifier) as FakeBluetooth)
         .publish(BluetoothState(devices: [device]));
@@ -304,6 +307,7 @@ void main() {
             objectPath: '/device',
             address: 'AA:BB',
             connected: true,
+            paired: true,
             uuids: [bluetoothMapMessageAccessServerUuid]));
     (container.read(bluetoothProvider.notifier) as FakeBluetooth)
         .publish(BluetoothState(devices: [device]));
@@ -343,6 +347,7 @@ void main() {
             objectPath: '/device',
             address: 'AA:BB',
             connected: true,
+            paired: true,
             uuids: [bluetoothMapMessageAccessServerUuid]));
     (container.read(bluetoothProvider.notifier) as FakeBluetooth)
         .publish(BluetoothState(devices: [device]));
@@ -381,6 +386,7 @@ void main() {
               objectPath: '/device',
               address: 'AA:BB',
               connected: true,
+              paired: true,
               uuids: [bluetoothMapMessageAccessServerUuid]));
       (container.read(bluetoothProvider.notifier) as FakeBluetooth)
           .publish(BluetoothState(devices: [device]));
