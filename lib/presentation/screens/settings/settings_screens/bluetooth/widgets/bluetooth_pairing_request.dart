@@ -26,6 +26,8 @@ class BluetoothPairingRequest extends ConsumerStatefulWidget {
 class _BluetoothPairingRequestState
     extends ConsumerState<BluetoothPairingRequest> {
   final TextEditingController _controller = TextEditingController();
+  final FocusNode _inputFocus = FocusNode();
+  bool _keyboardVisible = true;
 
   @override
   void initState() {
@@ -35,13 +37,22 @@ class _BluetoothPairingRequestState
       (previous, next) {
         final isInput = next?.requestType == AgentRequestType.requestPinCode ||
             next?.requestType == AgentRequestType.requestPasskey;
-        if (next != previous && isInput) _controller.clear();
+        if (next != previous && isInput) {
+          _controller.clear();
+          _keyboardVisible = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && ref.read(bluetoothProvider).pairingRequest == next) {
+              _inputFocus.requestFocus();
+            }
+          });
+        }
       },
     );
   }
 
   @override
   void dispose() {
+    _inputFocus.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -68,60 +79,82 @@ class _BluetoothPairingRequestState
         filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
         child: ColoredBox(
           color: const Color(0xB20A1238),
-          child: Center(
-            child: BluetoothDialog(
-              title: 'Pairing Request',
-              body: Column(
-                children: [
-                  // ── Device name (most prominent, native convention) ──
-                  Text(
-                    deviceName,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 42,
-                      fontWeight: FontWeight.w500,
+          child: Column(children: [
+            Expanded(
+                child: Center(
+              child: BluetoothDialog(
+                title: 'Pairing Request',
+                body: Column(
+                  children: [
+                    // ── Device name (most prominent, native convention) ──
+                    Text(
+                      deviceName,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 42,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 24),
+                    const SizedBox(height: 24),
 
-                  // ── Code display / input / switch description ──
-                  if (isInput)
-                    _PairingCodeInput(
-                      controller: _controller,
-                      isPasskey: request.requestType ==
-                          AgentRequestType.requestPasskey,
-                    )
-                  else if (code != null)
-                    _PairingCodeCard(code: code),
+                    // ── Code display / input / switch description ──
+                    if (isInput)
+                      _PairingCodeInput(
+                        controller: _controller,
+                        focusNode: _inputFocus,
+                        onTap: () {
+                          _inputFocus.requestFocus();
+                          setState(() => _keyboardVisible = true);
+                        },
+                        isPasskey: request.requestType ==
+                            AgentRequestType.requestPasskey,
+                      )
+                    else if (code != null)
+                      _PairingCodeCard(code: code),
 
-                  if (isInput || code != null) const SizedBox(height: 20),
+                    if (isInput || code != null) const SizedBox(height: 20),
 
-                  // ── Instruction text (secondary, below code) ──
-                  Text(
-                    isInput
-                        ? 'Enter the code shown on your device.'
-                        : code == null
-                            ? 'Allow this device to pair?'
-                            : 'Confirm this code matches your device.',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: AGLDemoColors.periwinkleColor,
-                      fontSize: 26,
-                      height: 1.4,
+                    // ── Instruction text (secondary, below code) ──
+                    Text(
+                      isInput
+                          ? request.requestType ==
+                                  AgentRequestType.requestPasskey
+                              ? 'Enter the six-digit passkey shown on your device.'
+                              : 'Enter your device’s numeric pairing PIN.'
+                          : code == null
+                              ? 'Allow this device to pair?'
+                              : 'Confirm this code matches your device.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: AGLDemoColors.periwinkleColor,
+                        fontSize: 26,
+                        height: 1.4,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
+                cancelLabel: 'Cancel',
+                onCancel: () => notifier.respondToPairing(accepted: false),
+                confirmLabel: 'Confirm',
+                onConfirm: () => notifier.respondToPairing(
+                  accepted: true,
+                  response: isInput ? _controller.text : null,
+                ),
               ),
-              cancelLabel: 'Cancel',
-              onCancel: () => notifier.respondToPairing(accepted: false),
-              confirmLabel: 'Confirm',
-              onConfirm: () => notifier.respondToPairing(
-                accepted: true,
-                response: isInput ? _controller.text : null,
-              ),
-            ),
-          ),
+            )),
+            if (isInput && _keyboardVisible)
+              ExcludeFocus(
+                  child: AglTextKeyboard(
+                controller: _controller,
+                type: VirtualKeyboardType.Numeric,
+                maxLength:
+                    request.requestType == AgentRequestType.requestPasskey
+                        ? 6
+                        : 16,
+                onSubmit: () => setState(() => _keyboardVisible = false),
+              )),
+          ]),
         ),
       ),
     );
@@ -168,10 +201,16 @@ class _PairingCodeCard extends StatelessWidget {
 
 /// Text field for manual code entry, styled to match the code card aesthetic.
 class _PairingCodeInput extends StatelessWidget {
-  const _PairingCodeInput({required this.controller, required this.isPasskey});
+  const _PairingCodeInput(
+      {required this.controller,
+      required this.isPasskey,
+      required this.focusNode,
+      required this.onTap});
 
   final TextEditingController controller;
   final bool isPasskey;
+  final FocusNode focusNode;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -187,37 +226,25 @@ class _PairingCodeInput extends StatelessWidget {
       ),
       child: TextField(
         controller: controller,
+        focusNode: focusNode,
+        autofocus: true,
         readOnly: true,
         showCursor: true,
-        onTap: () => showAglTextKeyboard(
-          context: context,
-          controller: controller,
-          type: isPasskey
-              ? VirtualKeyboardType.Numeric
-              : VirtualKeyboardType.Alphanumeric,
-          onChanged: (value) {
-            if (isPasskey && value.length > 6) {
-              controller.value = controller.value.copyWith(
-                text: value.substring(0, 6),
-                selection: const TextSelection.collapsed(offset: 6),
-              );
-            }
-          },
-        ),
+        onTap: onTap,
         textAlign: TextAlign.center,
         keyboardType: TextInputType.none,
-        maxLength: isPasskey ? 6 : null,
+        maxLength: isPasskey ? 6 : 16,
         style: GoogleFonts.brunoAce(
           color: Colors.white,
           fontSize: 48,
           letterSpacing: 6,
         ),
         decoration: InputDecoration(
-          hintText: isPasskey ? '000000' : 'Enter code',
+          hintText: isPasskey ? '000000' : 'Enter PIN',
           hintStyle: TextStyle(
-            color: AGLDemoColors.periwinkleColor.withValues(alpha: 0.3),
-            fontSize: 48,
-            letterSpacing: 6,
+            color: AGLDemoColors.periwinkleColor.withValues(alpha: 0.7),
+            fontSize: isPasskey ? 40 : 28,
+            letterSpacing: isPasskey ? 6 : 1,
           ),
           counterText: '',
           border: InputBorder.none,
