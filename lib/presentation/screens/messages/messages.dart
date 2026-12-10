@@ -144,6 +144,16 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(120, 20, 28, 150),
                   child: Column(children: [
+                    Semantics(
+                      key: const ValueKey('message-status'),
+                      liveRegion: true,
+                      label: state.syncing
+                          ? 'Loading messages'
+                          : state.status == MessagesConnectionStatus.connected
+                              ? 'Messages loaded'
+                              : 'Message access ${state.status.name}',
+                      child: const SizedBox.shrink(),
+                    ),
                     Row(children: [
                       const Icon(Icons.message,
                           color: AGLDemoColors.periwinkleColor, size: 32),
@@ -206,12 +216,14 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                                     color: Colors.orangeAccent, size: 28),
                                 const SizedBox(width: 12),
                                 Expanded(
-                                    child: Text(state.error!,
-                                        maxLines: 3,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                            color: Colors.orangeAccent,
-                                            fontSize: 20))),
+                                    child: Semantics(
+                                        liveRegion: true,
+                                        child: Text(state.error!,
+                                            maxLines: 3,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                                color: Colors.orangeAccent,
+                                                fontSize: 20)))),
                                 IconButton(
                                     tooltip: 'Dismiss message error',
                                     onPressed: () => ref

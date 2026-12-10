@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_ics_homescreen/export.dart';
-import 'package:flutter_ics_homescreen/presentation/screens/messages/messages.dart';
 import 'package:bluez_obex_native/bluez_obex_native.dart' hide BlueZDevice;
 
 class _Messages extends MessageNotifier {
@@ -74,6 +73,13 @@ void main() {
                       body: MessagesPage(),
                       bottomNavigationBar: SizedBox(height: 140))))));
       await tester.pump();
+      final semantics = tester.ensureSemantics();
+      await tester.pump();
+      final status =
+          tester.getSemantics(find.byKey(const ValueKey('message-status')));
+      expect(status.getSemanticsData().label, 'Loading messages');
+      expect(status.getSemanticsData().flagsCollection.isLiveRegion, isTrue);
+      semantics.dispose();
       expect(tester.takeException(), isNull);
       final timestamp = tester
           .widget<Text>(find.byKey(const ValueKey('message-time-/inbox/2')));
