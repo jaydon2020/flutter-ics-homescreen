@@ -40,6 +40,7 @@ void main() {
             MessageItem(
                 props: BlueZObexMessageProps(
                     objectPath: '/inbox/2',
+                    direction: 'outgoing',
                     senderAddress: '1234',
                     timestamp: '20261211T020000',
                     read: true),
@@ -74,6 +75,12 @@ void main() {
                       bottomNavigationBar: SizedBox(height: 140))))));
       await tester.pump();
       expect(tester.takeException(), isNull);
+      final timestamp = tester
+          .widget<Text>(find.byKey(const ValueKey('message-time-/inbox/2')));
+      final foreground = timestamp.style!.color!.computeLuminance();
+      final background = const Color(0xFF2464D0).computeLuminance();
+      expect(
+          (foreground + 0.05) / (background + 0.05), greaterThanOrEqualTo(4.5));
       await tester.ensureVisible(find.byTooltip('Hide reply keyboard'));
       await tester.pump();
       expect(tester.takeException(), isNull);

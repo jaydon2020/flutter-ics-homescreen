@@ -427,9 +427,12 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                                     Text(
                                         DateFormat('MMM d, HH:mm')
                                             .format(item.time),
-                                        style: const TextStyle(
-                                            color:
-                                                AGLDemoColors.periwinkleColor,
+                                        key: ValueKey(
+                                            'message-time-${item.props.objectPath}'),
+                                        style: TextStyle(
+                                            color: item.outgoing
+                                                ? Colors.white
+                                                : AGLDemoColors.periwinkleColor,
                                             fontSize: 16)),
                                     Row(
                                         mainAxisSize: MainAxisSize.min,
