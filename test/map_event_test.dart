@@ -5,7 +5,8 @@ import 'package:bluez_obex_native/bluez_obex_native.dart' hide BlueZDevice;
 import 'package:flutter_ics_homescreen/export.dart';
 import 'package:flutter_ics_homescreen/data/services/map_obex_backend.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'message_notifier_test.dart' show FakeMap, FakeBluetooth;
+import 'support/fake_map.dart';
+import 'support/wait_for_provider.dart';
 
 class _PausedMap extends FakeMap {
   final started = Completer<void>();
@@ -45,7 +46,7 @@ void main() {
               connected: true,
               uuids: [bluetoothMapMessageAccessServerUuid]))
     ]));
-    await Future<void>.delayed(const Duration(milliseconds: 30));
+    await waitForMap(container, old);
     old.controller.add(const BlueZObexEvent(
         BlueZObexEventType.objectRemoved,
         BlueZObexObjectRemoved(
@@ -58,7 +59,8 @@ void main() {
         BlueZObexEventType.objectRemoved,
         BlueZObexObjectRemoved(
             objectPath: '/map', interfaceName: 'org.bluez.obex.Session1')));
-    await Future<void>.delayed(const Duration(milliseconds: 10));
+    await waitForProvider(container, messagesProvider,
+        (state) => state.status == MessagesConnectionStatus.error);
     expect(container.read(messagesProvider).status,
         MessagesConnectionStatus.error);
     await container.read(messagesProvider.notifier).retry();
@@ -100,7 +102,8 @@ void main() {
         .add(BlueZObexEvent(BlueZObexEventType.message, incoming));
     await Future<void>.delayed(Duration.zero);
     backend.release.complete();
-    await Future<void>.delayed(const Duration(milliseconds: 900));
+    await waitForProvider(container, messagesProvider,
+        (state) => !state.syncing && state.totalCount == 2);
     expect(container.read(messagesProvider).syncing, isFalse);
     expect(container.read(messagesProvider).threads.single.messages.length, 2);
     expect(backend.downloads, ['/inbox/1', '/inbox/2']);

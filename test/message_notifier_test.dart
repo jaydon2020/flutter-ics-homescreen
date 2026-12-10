@@ -11,142 +11,9 @@ import 'package:flutter_ics_homescreen/data/data_providers/bluetooth_notifier.da
 import 'package:flutter_ics_homescreen/data/data_providers/message_notifier.dart';
 import 'package:flutter_ics_homescreen/data/models/message_models.dart';
 import 'package:flutter_ics_homescreen/data/services/map_obex_backend.dart';
-import 'package:flutter_ics_homescreen/data/services/bmessage_codec.dart';
 import 'package:flutter_ics_homescreen/data/services/message_store.dart';
 
-class FakeBluetooth extends BluetoothNotifier {
-  @override
-  BluetoothState build() => const BluetoothState();
-  void publish(BluetoothState next) => state = next;
-}
-
-class FakeMap implements MapObexBackend {
-  @override
-  String? get sessionPath => '/map';
-  final controller = StreamController<BlueZObexEvent>.broadcast();
-  Future<void>? openGate;
-  Future<void>? listGate;
-  final filtersSeen = <Map<String, Object?>>[];
-  final inbox = <BlueZObexMessageProps>[];
-  final sent = <BlueZObexMessageProps>[];
-  final readPaths = <String>[];
-  final deletedPaths = <String>[];
-  final downloads = <String>[];
-  final offsets = <int>[];
-  bool failSend = false;
-  bool removedTransfer = false;
-  bool completeEvent = false;
-  String transferStatus = 'complete';
-  String? address;
-  String? pushed;
-  bool closed = false;
-  @override
-  Stream<BlueZObexEvent> get events => controller.stream;
-  @override
-  Future<void> open(String address) async {
-    this.address = address;
-    await openGate;
-  }
-
-  @override
-  Future<void> close() async {
-    closed = true;
-    await controller.close();
-  }
-
-  @override
-  Future<BlueZObexMessageAccessProps> messageAccessProperties() async =>
-      const BlueZObexMessageAccessProps(objectPath: '/map');
-  @override
-  Future<void> setFolder(String folder) async {}
-  @override
-  Future<List<BlueZObexMessageFolder>> listFolders(
-          {Map<String, Object?> filters = const {}}) async =>
-      [];
-  @override
-  Future<List<BlueZObexMessageProps>> listMessages(String folder,
-      {Map<String, Object?> filters = const {}}) async {
-    filtersSeen.add(filters);
-    await listGate;
-    final offset = filters['Offset'] as int? ?? 0;
-    offsets.add(offset);
-    return (folder == 'inbox' ? inbox : sent)
-        .skip(offset)
-        .take(filters['MaxCount'] as int? ?? 200)
-        .toList();
-  }
-
-  @override
-  Future<void> updateInbox() async {}
-  @override
-  Future<BlueZObexTransferResult> getMessage(
-      String messagePath, String targetFile,
-      {bool attachment = false}) async {
-    downloads.add(messagePath);
-    await File(targetFile).writeAsString(
-        'BEGIN:BMSG\r\nBEGIN:BBODY\r\nBEGIN:MSG\r\nHello from phone\r\nEND:MSG\r\nEND:BBODY\r\nEND:BMSG\r\n');
-    if (completeEvent) {
-      controller.add(const BlueZObexEvent(BlueZObexEventType.transfer,
-          BlueZObexTransferProps(objectPath: '/transfer', status: 'complete')));
-    }
-    return BlueZObexTransferResult(transferPath: '/transfer', properties: [
-      if (removedTransfer && !completeEvent)
-        const BlueZObexProperty(key: 'Status', value: 'complete'),
-    ]);
-  }
-
-  @override
-  Future<void> setMessageRead(String messagePath, bool read) async {
-    readPaths.add(messagePath);
-    for (var i = 0; i < inbox.length; i++) {
-      final old = inbox[i];
-      if (old.objectPath == messagePath) {
-        inbox[i] = MessageItem(props: old).withRead(read).props;
-      }
-    }
-  }
-
-  @override
-  Future<void> setMessageDeleted(String messagePath, bool deleted) async {
-    deletedPaths.add(messagePath);
-    inbox.removeWhere((m) => m.objectPath == messagePath);
-  }
-
-  @override
-  Future<BlueZObexTransferResult> pushMessage(String sourceFile, String folder,
-      {Map<String, Object?> args = const {}}) async {
-    pushed = await File(sourceFile).readAsString();
-    if (failSend) throw StateError('Phone rejected PushMessage');
-    if (transferStatus == 'complete') {
-      final message = BMessageCodec.parse(pushed!);
-      sent.add(BlueZObexMessageProps(
-          objectPath: '/sent/${sent.length + 1}',
-          folder: 'sent',
-          recipientAddress: message.recipientAddress,
-          timestamp: DateTime.now().toIso8601String(),
-          subject: message.body,
-          sent: true,
-          read: true));
-    }
-    if (completeEvent) {
-      controller.add(BlueZObexEvent(
-          BlueZObexEventType.transfer,
-          BlueZObexTransferProps(
-              objectPath: '/transfer', status: transferStatus)));
-    }
-    return const BlueZObexTransferResult(transferPath: '/transfer');
-  }
-
-  @override
-  Future<BlueZObexTransferProps> transferProperties(String path) async {
-    if (removedTransfer) throw StateError('UnknownObject');
-    return BlueZObexTransferProps(
-        objectPath: '/transfer', status: transferStatus);
-  }
-
-  @override
-  Future<void> cancelTransfer(String path) async {}
-}
+import 'support/fake_map.dart';
 
 void main() {
   test('caps large listings and reports skipped oversized message bodies',
@@ -172,7 +39,9 @@ void main() {
       if (next.status == MessagesConnectionStatus.connected &&
           !next.syncing &&
           next.totalCount == maxMessagesPerFolder &&
-          !finished.isCompleted) finished.complete();
+          !finished.isCompleted) {
+        finished.complete();
+      }
     });
     addTearDown(sub.close);
     (container.read(bluetoothProvider.notifier) as FakeBluetooth)
@@ -230,7 +99,7 @@ void main() {
               paired: true,
               uuids: [bluetoothMapMessageAccessServerUuid]))
     ]));
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await backend.syncStarted.future;
     expect(container.read(messagesProvider).syncing, isTrue);
     expect(
         await container
@@ -291,7 +160,7 @@ void main() {
             uuids: [bluetoothMapMessageAccessServerUuid]));
     (container.read(bluetoothProvider.notifier) as FakeBluetooth)
         .publish(BluetoothState(devices: [device]));
-    await Future<void>.delayed(const Duration(milliseconds: 30));
+    await waitForMap(container, backend);
     var state = container.read(messagesProvider);
     expect(backend.address, 'AA:BB');
     expect(state.status, MessagesConnectionStatus.connected);
@@ -313,7 +182,7 @@ void main() {
         'On my way');
     (container.read(bluetoothProvider.notifier) as FakeBluetooth)
         .publish(const BluetoothState());
-    await Future<void>.delayed(const Duration(milliseconds: 30));
+    await backend.didClose.future;
     expect(container.read(messagesProvider).status,
         MessagesConnectionStatus.disconnected);
     expect(backend.closed, isTrue);
@@ -346,10 +215,10 @@ void main() {
     final bluetooth =
         container.read(bluetoothProvider.notifier) as FakeBluetooth;
     bluetooth.publish(BluetoothState(devices: [phone('AA:AA')]));
-    await Future<void>.delayed(const Duration(milliseconds: 10));
+    await oldBackend.openStarted.future;
     bluetooth.publish(BluetoothState(devices: [phone('BB:BB')]));
     gate.complete();
-    await Future<void>.delayed(const Duration(milliseconds: 40));
+    await waitForMap(container, newBackend);
     expect(oldBackend.closed, isTrue);
     expect(newBackend.address, 'BB:BB');
     expect(container.read(messagesProvider).deviceAddress, 'BB:BB');
@@ -380,7 +249,7 @@ void main() {
             uuids: [bluetoothMapMessageAccessServerUuid]));
     (container.read(bluetoothProvider.notifier) as FakeBluetooth)
         .publish(BluetoothState(devices: [device]));
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await waitForMap(container, backend);
     final success = await container.read(messagesProvider.notifier).sendReply(
         recipientAddress: '+60123', body: 'Do not display me as sent');
     expect(success, isFalse);
@@ -425,7 +294,7 @@ void main() {
             uuids: [bluetoothMapMessageAccessServerUuid]));
     (container.read(bluetoothProvider.notifier) as FakeBluetooth)
         .publish(BluetoothState(devices: [device]));
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await waitForMap(container, backend);
     expect(container.read(messagesProvider).threads.single.latest.body,
         'Saved full body');
     expect(backend.downloads, isEmpty);
@@ -505,7 +374,7 @@ void main() {
               uuids: [bluetoothMapMessageAccessServerUuid]));
       (container.read(bluetoothProvider.notifier) as FakeBluetooth)
           .publish(BluetoothState(devices: [device]));
-      await Future<void>.delayed(const Duration(milliseconds: 30));
+      await waitForMap(container, backend);
       final success = await container
           .read(messagesProvider.notifier)
           .sendReply(recipientAddress: '+60123', body: 'Transfer event');

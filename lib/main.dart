@@ -18,8 +18,8 @@ void main() async {
 
   // Pass the container to ProviderScope and then run the app.
   runApp(
-    ProviderScope(
-      parent: container,
+    UncontrolledProviderScope(
+      container: container,
       child: DevicePreview(
         enabled: debugDisplay,
         tools: const [

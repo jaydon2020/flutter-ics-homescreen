@@ -108,8 +108,9 @@ class BMessageCodec {
       }
     } else {
       final end = section.lastIndexOf('END:MSG');
-      if (end < marker.end)
+      if (end < marker.end) {
         throw const FormatException('Incomplete message body');
+      }
       block = section.substring(marker.start, end + 'END:MSG'.length);
     }
     final text = block.replaceAll('\r\n', '\n').replaceAll('\r', '\n');

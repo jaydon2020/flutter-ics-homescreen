@@ -1,5 +1,6 @@
 import 'package:flutter_ics_homescreen/export.dart';
 import 'package:protos/storage-api.dart' as api;
+import 'dart:async';
 
 class StorageClient {
   final StorageConfig config;
@@ -15,7 +16,8 @@ class StorageClient {
         port: config.port, options: api.ChannelOptions(credentials: creds));
     stub = api.DatabaseClient(channel);
 
-    channel.onConnectionStateChanged.listen((api.ConnectionState state) {
+    final subscription =
+        channel.onConnectionStateChanged.listen((api.ConnectionState state) {
       //debugPrint('Storage API Connection state changed: $state');
       switch (state) {
         case api.ConnectionState.ready:
@@ -27,9 +29,13 @@ class StorageClient {
           break;
       }
     });
+    ref.onDispose(() {
+      unawaited(subscription.cancel());
+      unawaited(channel.shutdown());
+    });
   }
 
-  void connect() async {
+  Future<void> connect() async {
     await ref.read(usersProvider.notifier).loadSettingsUsers();
     await ref.read(unitStateProvider.notifier).loadSettingsUnits();
   }

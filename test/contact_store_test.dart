@@ -13,15 +13,17 @@ void main() {
       const source =
           'BEGIN:VCARD\nVERSION:3.0\nFN:Private Name\nTEL:1234\nEND:VCARD';
       await store.save('AA:BB', source);
-      if (otherPhone)
+      if (otherPhone) {
         await store.save('CC:DD', source.replaceAll('Private Name', 'Phone B'));
+      }
       final temporary = File('${store.file.path}.tmp');
       await temporary.writeAsString(await store.file.readAsString());
       await store.remove('AA:BB');
       expect(await store.load('AA:BB'), isNull);
       expect(await temporary.exists(), isFalse);
-      if (otherPhone)
+      if (otherPhone) {
         expect((await store.load('CC:DD'))!.contacts.single.name, 'Phone B');
+      }
       // Also clean up an orphan when the phone has no entry in the main cache.
       await temporary.writeAsString(source);
       await store.remove('AA:BB');
