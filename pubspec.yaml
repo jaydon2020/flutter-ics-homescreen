@@ -51,7 +51,8 @@ dependencies:
   lottie: 3.5.1
   device_preview: ^1.2.0
   rive: ^0.13.13
-  new_virtual_keyboard: ^0.1.4
+  new_virtual_keyboard:
+    path: ./packages/new_virtual_keyboard
   auto_size_text: ^3.0.0
   get_ip_address: ^0.0.7
   flutter_calendar_carousel: 
