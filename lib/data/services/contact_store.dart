@@ -129,6 +129,9 @@ class ContactStore {
 
   Future<void> remove(String address) {
     final write = _writes.then((_) async {
+      // A previous interrupted write may contain a phone absent from the main cache.
+      final temporary = File('${file.path}.tmp');
+      if (await temporary.exists()) await temporary.delete();
       final data = await _read();
       final phones = data['phones'] is Map
           ? Map<String, dynamic>.from(data['phones'] as Map)
@@ -140,7 +143,6 @@ class ContactStore {
       }
       await file.parent.create(recursive: true);
       await _chmod('700', file.parent.path);
-      final temporary = File('${file.path}.tmp');
       await temporary.create();
       await _chmod('600', temporary.path);
       await temporary.writeAsString(
