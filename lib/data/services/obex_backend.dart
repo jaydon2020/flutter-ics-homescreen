@@ -1,6 +1,7 @@
 import 'package:bluez_obex_native/bluez_obex_native.dart';
 
 abstract interface class ObexBackend {
+  String? get sessionPath;
   Stream<BlueZObexEvent> get events;
   Future<void> open(String address);
   Future<void> close();
@@ -23,6 +24,9 @@ class NativeObexBackend implements ObexBackend {
   BlueZObexClient? _client;
   BlueZObexSession? _session;
   int _generation = 0;
+
+  @override
+  String? get sessionPath => _session?.objectPath;
 
   BlueZObexClient get _connected =>
       _client ?? (throw StateError('PBAP is not connected'));
@@ -82,13 +86,15 @@ class NativeObexBackend implements ObexBackend {
   @override
   Future<List<BlueZObexPhonebookEntry>> listPhonebook({
     Map<String, Object?> filters = const {},
-  }) => _phonebook.list(filters: filters);
+  }) =>
+      _phonebook.list(filters: filters);
 
   @override
   Future<BlueZObexTransferResult> pullAllPhonebook(
     String targetFile, {
     Map<String, Object?> filters = const {},
-  }) => _phonebook.pullAll(targetFile, filters: filters);
+  }) =>
+      _phonebook.pullAll(targetFile, filters: filters);
 
   @override
   Future<void> updatePhonebookVersion() => _phonebook.updateVersion();

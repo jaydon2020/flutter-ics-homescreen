@@ -428,9 +428,8 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
       props?.status.toLowerCase() == 'error';
 
   void _recordTransfer(BlueZObexTransferProps props) {
-    _transferSnapshots.removeWhere(
-      (id, snapshot) => id != props.objectPath && _transferFinished(snapshot),
-    );
+    final session = _backend?.sessionPath;
+    if (session == null || !props.objectPath.startsWith('$session/')) return;
     // A late polling response must not overwrite a terminal event snapshot.
     if (!_transferFinished(_transferSnapshots[props.objectPath])) {
       _transferSnapshots[props.objectPath] = props;
