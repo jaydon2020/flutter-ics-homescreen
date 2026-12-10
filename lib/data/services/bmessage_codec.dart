@@ -18,20 +18,25 @@ class BMessage {
 
 class BMessageCodec {
   static BMessage parse(String payload) {
-    final text = payload.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
-    final lines = text.split('\n');
+    final bodyStart = RegExp(r'BEGIN:BBODY\r?\n').firstMatch(payload);
+    if (bodyStart == null) throw const FormatException('Missing message body');
+    final metadata = payload
+        .substring(0, bodyStart.start)
+        .replaceAll('\r\n', '\n')
+        .replaceAll('\r', '\n');
     String senderName = '',
         senderAddress = '',
         recipientName = '',
         recipientAddress = '',
         type = 'SMS_GSM';
-    var inEnvelope = false, inCard = false, inBody = false;
-    final body = <String>[];
-    final fallbackBody = <String>[];
-    var inMessage = false;
-    for (final line in lines) {
+    var inEnvelope = false, inCard = false;
+    for (final line in metadata.split('\n')) {
       if (line == 'BEGIN:BENV') {
         inEnvelope = true;
+        continue;
+      }
+      if (line == 'END:BENV') {
+        inEnvelope = false;
         continue;
       }
       if (line == 'BEGIN:VCARD') {
@@ -40,34 +45,6 @@ class BMessageCodec {
       }
       if (line == 'END:VCARD') {
         inCard = false;
-        continue;
-      }
-      if (line == 'BEGIN:BBODY') {
-        inBody = true;
-        continue;
-      }
-      if (line == 'END:BBODY') {
-        inBody = false;
-        continue;
-      }
-      if (line == 'BEGIN:MSG') {
-        inMessage = true;
-        continue;
-      }
-      if (line == 'END:MSG') {
-        inMessage = false;
-        continue;
-      }
-      if (inMessage) {
-        body.add(line);
-        continue;
-      }
-      if (inBody &&
-          line.isNotEmpty &&
-          !RegExp(r'^(CHARSET|LENGTH|ENCODING|PARTID|LANGUAGE):',
-                  caseSensitive: false)
-              .hasMatch(line)) {
-        fallbackBody.add(line);
         continue;
       }
       if (inCard) {
@@ -86,15 +63,60 @@ class BMessageCodec {
         type = line.substring(5);
       }
     }
-    // Some phones omit BEGIN:MSG and put plain content after BBODY headers.
-    if (body.isEmpty) body.addAll(fallbackBody);
+    final body = _body(payload.substring(bodyStart.end));
     return BMessage(
-        body: body.join('\n'),
+        body: body,
         senderName: senderName,
         senderAddress: senderAddress,
         recipientName: recipientName,
         recipientAddress: recipientAddress,
         type: type);
+  }
+
+  static String _body(String section) {
+    final marker =
+        RegExp(r'^BEGIN:MSG\r?\n', multiLine: true).firstMatch(section);
+    if (marker == null) {
+      // Some phones omit MSG markers and use plain BBODY content.
+      final end = section.indexOf('END:BBODY');
+      if (end < 0) throw const FormatException('Incomplete message body');
+      return section
+          .substring(0, end)
+          .replaceAll('\r\n', '\n')
+          .split('\n')
+          .where((line) =>
+              line.isNotEmpty &&
+              !RegExp(r'^(CHARSET|LENGTH|ENCODING|PARTID|LANGUAGE):',
+                      caseSensitive: false)
+                  .hasMatch(line))
+          .join('\n');
+    }
+    final headers = section.substring(0, marker.start);
+    final declared =
+        RegExp(r'^LENGTH:([^\r\n]+)', multiLine: true).firstMatch(headers);
+    String block;
+    if (declared != null) {
+      final length = int.tryParse(declared.group(1)!);
+      final bytes = utf8.encode(section.substring(marker.start));
+      if (length == null || length <= 0 || length > bytes.length) {
+        throw const FormatException('Invalid message body length');
+      }
+      block = utf8.decode(bytes.sublist(0, length));
+      if (!RegExp(r'END:MSG\r?\n$').hasMatch(block)) {
+        throw const FormatException(
+            'Message body length does not match its boundary');
+      }
+    } else {
+      final end = section.lastIndexOf('END:MSG');
+      if (end < marker.end)
+        throw const FormatException('Incomplete message body');
+      block = section.substring(marker.start, end + 'END:MSG'.length);
+    }
+    final text = block.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+    final end = text.lastIndexOf('END:MSG');
+    var body = text.substring('BEGIN:MSG\n'.length, end);
+    if (body.endsWith('\n')) body = body.substring(0, body.length - 1);
+    return body;
   }
 
   static String build(
