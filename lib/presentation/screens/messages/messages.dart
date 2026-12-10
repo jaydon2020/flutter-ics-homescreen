@@ -128,123 +128,151 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
     final thread = state.selectedThread;
     return Column(children: [
       CommonTitle(title: 'Messages', hasBackButton: true, onPressed: _back),
-      Expanded(
-          child: Padding(
-        padding: const EdgeInsets.fromLTRB(120, 20, 28, 150),
-        child: Column(children: [
-          Row(children: [
-            const Icon(Icons.message,
-                color: AGLDemoColors.periwinkleColor, size: 32),
-            const SizedBox(width: 12),
-            Expanded(
-                child: Text(state.deviceName ?? 'No phone connected',
-                    style: const TextStyle(color: Colors.white, fontSize: 26),
-                    overflow: TextOverflow.ellipsis)),
-            IconButton(
-                tooltip: state.status == MessagesConnectionStatus.connected
-                    ? 'Refresh messages'
-                    : 'Retry message connection',
-                onPressed: state.syncing ||
-                        state.status == MessagesConnectionStatus.connecting
-                    ? null
-                    : () => state.status == MessagesConnectionStatus.connected
-                        ? ref.read(messagesProvider.notifier).refresh()
-                        : ref.read(messagesProvider.notifier).retry(),
-                icon: const Icon(Icons.refresh,
-                    color: AGLDemoColors.periwinkleColor, size: 34)),
-          ]),
-          const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Text('Showing messages from the last 3 months.',
-                  style: TextStyle(
-                      color: AGLDemoColors.periwinkleColor, fontSize: 18))),
-          if (state.threads.isNotEmpty &&
-              state.status != MessagesConnectionStatus.connected)
-            const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Text(
-                    'Showing saved messages. Connect Message Access to send or change messages.',
-                    style: TextStyle(
-                        color: AGLDemoColors.periwinkleColor, fontSize: 18))),
-          if (state.syncing) ...[
-            const LinearProgressIndicator(),
-            Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                    'Saving messages: ${state.loadedCount} / ${state.totalCount}',
-                    style: const TextStyle(
-                        color: AGLDemoColors.periwinkleColor, fontSize: 18))),
-          ],
-          if (state.error != null)
-            Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(Icons.error_outline,
-                          color: Colors.orangeAccent, size: 28),
+      Expanded(child: LayoutBuilder(builder: (context, constraints) {
+        final scale = MediaQuery.textScalerOf(context).scale(20) / 20;
+        // Keep the message viewport and every keyboard row reachable on short
+        // displays. Scroll the whole content when its minimum height won't fit.
+        final minimumHeight = thread == null
+            ? 600 * scale
+            : 700 * scale + (_keyboardOpen ? 560 : 0);
+        return SingleChildScrollView(
+            key: const ValueKey('messages-page-scroll'),
+            child: SizedBox(
+                height: constraints.maxHeight > minimumHeight
+                    ? constraints.maxHeight
+                    : minimumHeight,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(120, 20, 28, 150),
+                  child: Column(children: [
+                    Row(children: [
+                      const Icon(Icons.message,
+                          color: AGLDemoColors.periwinkleColor, size: 32),
                       const SizedBox(width: 12),
                       Expanded(
-                          child: Text(state.error!,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
+                          child: Text(state.deviceName ?? 'No phone connected',
                               style: const TextStyle(
-                                  color: Colors.orangeAccent, fontSize: 20))),
+                                  color: Colors.white, fontSize: 26),
+                              overflow: TextOverflow.ellipsis)),
                       IconButton(
-                          tooltip: 'Dismiss message error',
-                          onPressed: () =>
-                              ref.read(messagesProvider.notifier).clearError(),
-                          icon: const Icon(Icons.close, color: Colors.white)),
-                    ])),
-          const SizedBox(height: 16),
-          if ((state.status == MessagesConnectionStatus.connected ||
-                  state.threads.isNotEmpty) &&
-              thread == null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: Row(children: [
-                for (final folder in MessageFolder.values) ...[
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 52),
-                    child: ChoiceChip(
-                      label: Text(folder.name == 'all'
-                          ? 'All'
-                          : folder.name == 'inbox'
-                              ? 'Inbox'
-                              : 'Sent'),
-                      labelStyle:
-                          const TextStyle(color: Colors.white, fontSize: 20),
-                      backgroundColor: AGLDemoColors.resolutionBlueColor,
-                      selectedColor: const Color(0xFF2464D0),
-                      selected: state.folder == folder,
-                      onSelected: (_) =>
-                          ref.read(messagesProvider.notifier).setFolder(folder),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-              ]),
-            ),
-          Expanded(
-              child: state.threads.isNotEmpty
-                  ? (thread == null
-                      ? _threads(state)
-                      : _conversation(state, thread))
-                  : switch (state.status) {
-                      MessagesConnectionStatus.disconnected => _status(
-                          'Connect a Bluetooth phone with Message Access enabled.',
-                          true),
-                      MessagesConnectionStatus.connecting =>
-                        _status('Connecting to messages…', false),
-                      MessagesConnectionStatus.error => _status(
-                          'Message Access is unavailable. Check permission on your phone.',
-                          true),
-                      MessagesConnectionStatus.connected => thread == null
-                          ? _threads(state)
-                          : _conversation(state, thread),
-                    }),
-        ]),
-      )),
+                          tooltip:
+                              state.status == MessagesConnectionStatus.connected
+                                  ? 'Refresh messages'
+                                  : 'Retry message connection',
+                          onPressed: state.syncing ||
+                                  state.status ==
+                                      MessagesConnectionStatus.connecting
+                              ? null
+                              : () => state.status ==
+                                      MessagesConnectionStatus.connected
+                                  ? ref
+                                      .read(messagesProvider.notifier)
+                                      .refresh()
+                                  : ref.read(messagesProvider.notifier).retry(),
+                          icon: const Icon(Icons.refresh,
+                              color: AGLDemoColors.periwinkleColor, size: 34)),
+                    ]),
+                    const Padding(
+                        padding: EdgeInsets.only(top: 8),
+                        child: Text('Showing messages from the last 3 months.',
+                            style: TextStyle(
+                                color: AGLDemoColors.periwinkleColor,
+                                fontSize: 18))),
+                    if (state.threads.isNotEmpty &&
+                        state.status != MessagesConnectionStatus.connected)
+                      const Padding(
+                          padding: EdgeInsets.only(top: 8),
+                          child: Text(
+                              'Showing saved messages. Connect Message Access to send or change messages.',
+                              style: TextStyle(
+                                  color: AGLDemoColors.periwinkleColor,
+                                  fontSize: 18))),
+                    if (state.syncing) ...[
+                      const LinearProgressIndicator(),
+                      Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                              'Saving messages: ${state.loadedCount} / ${state.totalCount}',
+                              style: const TextStyle(
+                                  color: AGLDemoColors.periwinkleColor,
+                                  fontSize: 18))),
+                    ],
+                    if (state.error != null)
+                      Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Icon(Icons.error_outline,
+                                    color: Colors.orangeAccent, size: 28),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                    child: Text(state.error!,
+                                        maxLines: 3,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                            color: Colors.orangeAccent,
+                                            fontSize: 20))),
+                                IconButton(
+                                    tooltip: 'Dismiss message error',
+                                    onPressed: () => ref
+                                        .read(messagesProvider.notifier)
+                                        .clearError(),
+                                    icon: const Icon(Icons.close,
+                                        color: Colors.white)),
+                              ])),
+                    const SizedBox(height: 16),
+                    if ((state.status == MessagesConnectionStatus.connected ||
+                            state.threads.isNotEmpty) &&
+                        thread == null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: Row(children: [
+                          for (final folder in MessageFolder.values) ...[
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 52),
+                              child: ChoiceChip(
+                                label: Text(folder.name == 'all'
+                                    ? 'All'
+                                    : folder.name == 'inbox'
+                                        ? 'Inbox'
+                                        : 'Sent'),
+                                labelStyle: const TextStyle(
+                                    color: Colors.white, fontSize: 20),
+                                backgroundColor:
+                                    AGLDemoColors.resolutionBlueColor,
+                                selectedColor: const Color(0xFF2464D0),
+                                selected: state.folder == folder,
+                                onSelected: (_) => ref
+                                    .read(messagesProvider.notifier)
+                                    .setFolder(folder),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                          ],
+                        ]),
+                      ),
+                    Expanded(
+                        child: state.threads.isNotEmpty
+                            ? (thread == null
+                                ? _threads(state)
+                                : _conversation(state, thread))
+                            : switch (state.status) {
+                                MessagesConnectionStatus.disconnected => _status(
+                                    'Connect a Bluetooth phone with Message Access enabled.',
+                                    true),
+                                MessagesConnectionStatus.connecting =>
+                                  _status('Connecting to messages…', false),
+                                MessagesConnectionStatus.error => _status(
+                                    'Message Access is unavailable. Check permission on your phone.',
+                                    true),
+                                MessagesConnectionStatus.connected =>
+                                  thread == null
+                                      ? _threads(state)
+                                      : _conversation(state, thread),
+                              }),
+                  ]),
+                )));
+      })),
     ]);
   }
 
