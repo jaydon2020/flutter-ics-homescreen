@@ -13,6 +13,29 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
   String _draft = '';
   bool _keyboardOpen = false;
   bool _shift = false;
+  final _conversationScroll = ScrollController(keepScrollOffset: false);
+  String? _scrollThread;
+  String? _latestMessage;
+  List<MessageItem>? _renderedMessages;
+  final _replyKeyboard = GlobalKey();
+  bool _hadKeyboard = false;
+  bool _unseenMessages = false;
+
+  bool get _atLatest =>
+      !_conversationScroll.hasClients ||
+      _conversationScroll.position.extentAfter < 80;
+
+  void _showLatest() {
+    if (!mounted || !_conversationScroll.hasClients) return;
+    _conversationScroll.jumpTo(_conversationScroll.position.maxScrollExtent);
+    if (_unseenMessages) setState(() => _unseenMessages = false);
+  }
+
+  @override
+  void dispose() {
+    _conversationScroll.dispose();
+    super.dispose();
+  }
 
   void _back() {
     if (ref.read(messagesProvider).selectedThreadId != null) {
@@ -97,6 +120,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
         _draft = '';
         _keyboardOpen = false;
       });
+      WidgetsBinding.instance.addPostFrameCallback((_) => _showLatest());
     }
   }
 
@@ -391,83 +415,95 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
         });
   }
 
-  Widget _conversation(MessagesState state, MessageThread thread) =>
-      Column(children: [
-        Row(children: [
-          Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                Text(thread.name,
-                    style: const TextStyle(color: Colors.white, fontSize: 26)),
-                Text(thread.address,
-                    style: const TextStyle(
-                        color: AGLDemoColors.periwinkleColor, fontSize: 18)),
-              ])),
-        ]),
-        const SizedBox(height: 12),
+  Widget _conversation(MessagesState state, MessageThread thread) {
+    final identity = '${state.deviceAddress}/${thread.id}';
+    final latest = thread.messages.isEmpty ? null : thread.latest.cacheKey;
+    final changedThread = identity != _scrollThread;
+    final arrived = latest != _latestMessage;
+    final openedKeyboard = _keyboardOpen && (changedThread || !_hadKeyboard);
+    if (changedThread ||
+        arrived ||
+        !identical(_renderedMessages, thread.messages) ||
+        _hadKeyboard != _keyboardOpen) {
+      final follow = changedThread || _atLatest;
+      _unseenMessages =
+          changedThread ? false : _unseenMessages || (!follow && arrived);
+      if (follow) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _showLatest());
+      }
+      _scrollThread = identity;
+      _latestMessage = latest;
+      _renderedMessages = thread.messages;
+      _hadKeyboard = _keyboardOpen;
+    }
+    if (openedKeyboard) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final keyboardContext = _replyKeyboard.currentContext;
+        if (mounted && keyboardContext != null) {
+          Scrollable.ensureVisible(keyboardContext, alignment: 1);
+        }
+      });
+    }
+    return Column(children: [
+      Row(children: [
         Expanded(
-            child: ListView.builder(
-                itemCount: thread.messages.length,
-                itemBuilder: (context, index) {
-                  final item = thread.messages[index];
-                  return Align(
-                      alignment: item.outgoing
-                          ? Alignment.centerRight
-                          : Alignment.centerLeft,
-                      child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 650),
-                          child: Container(
-                              margin: const EdgeInsets.symmetric(vertical: 6),
-                              padding: const EdgeInsets.all(18),
-                              decoration: BoxDecoration(
-                                  color: item.outgoing
-                                      ? const Color(0xFF2464D0)
-                                      : AGLDemoColors.resolutionBlueColor,
-                                  borderRadius: BorderRadius.circular(20)),
-                              child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                        item.body ??
-                                            (item.props.subject.isEmpty
-                                                ? 'Message not downloaded. Tap Refresh to retry.'
-                                                : item.props.subject),
-                                        style: const TextStyle(
-                                            color: Colors.white, fontSize: 23)),
-                                    const SizedBox(height: 6),
-                                    Text(
-                                        DateFormat('MMM d, HH:mm')
-                                            .format(item.time),
-                                        key: ValueKey(
-                                            'message-time-${item.props.objectPath}'),
-                                        style: TextStyle(
-                                            color: item.outgoing
-                                                ? Colors.white
-                                                : AGLDemoColors.periwinkleColor,
-                                            fontSize: 16)),
-                                    Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          if (!item.outgoing)
-                                            TextButton(
-                                                onPressed: state.status !=
-                                                            MessagesConnectionStatus
-                                                                .connected ||
-                                                        state.syncing
-                                                    ? null
-                                                    : () => ref
-                                                        .read(messagesProvider
-                                                            .notifier)
-                                                        .toggleRead(
-                                                            item.props
-                                                                .objectPath,
-                                                            !item.props.read),
-                                                child: Text(item.props.read
-                                                    ? 'Mark unread'
-                                                    : 'Mark read')),
-                                          IconButton(
-                                              tooltip: 'Delete message',
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(thread.name,
+              style: const TextStyle(color: Colors.white, fontSize: 26)),
+          Text(thread.address,
+              style: const TextStyle(
+                  color: AGLDemoColors.periwinkleColor, fontSize: 18)),
+        ])),
+      ]),
+      const SizedBox(height: 12),
+      Expanded(
+          child: ListView.builder(
+              key: ValueKey('conversation-$identity'),
+              controller: _conversationScroll,
+              itemCount: thread.messages.length,
+              itemBuilder: (context, index) {
+                final item = thread.messages[index];
+                return Align(
+                    alignment: item.outgoing
+                        ? Alignment.centerRight
+                        : Alignment.centerLeft,
+                    child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 650),
+                        child: Container(
+                            margin: const EdgeInsets.symmetric(vertical: 6),
+                            padding: const EdgeInsets.all(18),
+                            decoration: BoxDecoration(
+                                color: item.outgoing
+                                    ? const Color(0xFF2464D0)
+                                    : AGLDemoColors.resolutionBlueColor,
+                                borderRadius: BorderRadius.circular(20)),
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                      item.body ??
+                                          (item.props.subject.isEmpty
+                                              ? 'Message not downloaded. Tap Refresh to retry.'
+                                              : item.props.subject),
+                                      style: const TextStyle(
+                                          color: Colors.white, fontSize: 23)),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                      DateFormat('MMM d, HH:mm')
+                                          .format(item.time),
+                                      key: ValueKey(
+                                          'message-time-${item.props.objectPath}'),
+                                      style: TextStyle(
+                                          color: item.outgoing
+                                              ? Colors.white
+                                              : AGLDemoColors.periwinkleColor,
+                                          fontSize: 16)),
+                                  Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (!item.outgoing)
+                                          TextButton(
                                               onPressed: state.status !=
                                                           MessagesConnectionStatus
                                                               .connected ||
@@ -476,93 +512,109 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                                                   : () => ref
                                                       .read(messagesProvider
                                                           .notifier)
-                                                      .deleteMessage(item
-                                                          .props.objectPath),
-                                              icon: const Icon(
-                                                  Icons.delete_outline,
-                                                  color: Colors.white)),
-                                        ]),
-                                  ]))));
-                })),
-        const SizedBox(height: 12),
-        if (thread.address.isEmpty)
-          const Text('Reply unavailable: this message has no sender address.',
-              style: TextStyle(color: Colors.orangeAccent, fontSize: 20)),
-        Row(children: [
-          Expanded(
-            child: InkWell(
-                onTap: thread.address.isEmpty
-                    ? null
-                    : () => setState(() => _keyboardOpen = true),
-                child: Container(
-                    padding: const EdgeInsets.all(18),
-                    constraints: const BoxConstraints(minHeight: 70),
-                    decoration: BoxDecoration(
-                        color: AGLDemoColors.resolutionBlueColor,
-                        borderRadius: BorderRadius.circular(16),
-                        border:
-                            Border.all(color: AGLDemoColors.periwinkleColor)),
-                    child: Text(
-                        _draft.isEmpty
-                            ? 'Tap to type a reply...'
-                            : '$_draft${_keyboardOpen ? '│' : ''}',
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: _draft.isEmpty
-                                ? AGLDemoColors.periwinkleColor
-                                : Colors.white,
-                            fontSize: 23)))),
-          ),
-          IconButton(
-              tooltip: 'Clear reply',
-              onPressed:
-                  _draft.isEmpty ? null : () => setState(() => _draft = ''),
-              icon: const Icon(Icons.clear, color: Colors.white, size: 30)),
-          IconButton(
-              tooltip: 'Send reply',
-              onPressed: _draft.trim().isEmpty ||
-                      state.sending ||
-                      thread.address.isEmpty
+                                                      .toggleRead(
+                                                          item.props.objectPath,
+                                                          !item.props.read),
+                                              child: Text(item.props.read
+                                                  ? 'Mark unread'
+                                                  : 'Mark read')),
+                                        IconButton(
+                                            tooltip: 'Delete message',
+                                            onPressed: state.status !=
+                                                        MessagesConnectionStatus
+                                                            .connected ||
+                                                    state.syncing
+                                                ? null
+                                                : () => ref
+                                                    .read(messagesProvider
+                                                        .notifier)
+                                                    .deleteMessage(
+                                                        item.props.objectPath),
+                                            icon: const Icon(
+                                                Icons.delete_outline,
+                                                color: Colors.white)),
+                                      ]),
+                                ]))));
+              })),
+      if (_unseenMessages)
+        TextButton(onPressed: _showLatest, child: const Text('New messages')),
+      const SizedBox(height: 12),
+      if (thread.address.isEmpty)
+        const Text('Reply unavailable: this message has no sender address.',
+            style: TextStyle(color: Colors.orangeAccent, fontSize: 20)),
+      Row(children: [
+        Expanded(
+          child: InkWell(
+              onTap: thread.address.isEmpty
                   ? null
-                  : _send,
-              icon: state.sending
-                  ? const SizedBox(
-                      width: 28, height: 28, child: CircularProgressIndicator())
-                  : const Icon(Icons.send,
-                      color: Colors.greenAccent, size: 34)),
-        ]),
-        if (_keyboardOpen)
-          Container(
-              margin: const EdgeInsets.only(top: 24, bottom: 16),
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              decoration: BoxDecoration(
-                  color: AGLDemoColors.resolutionBlueColor,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                      color: AGLDemoColors.periwinkleColor
-                          .withValues(alpha: 0.35))),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Row(children: [
-                  const Padding(
-                      padding: EdgeInsets.only(left: 8),
-                      child: Text('Reply keyboard',
-                          style: TextStyle(
-                              color: AGLDemoColors.periwinkleColor,
-                              fontSize: 18))),
-                  const Spacer(),
-                  IconButton(
-                      tooltip: 'Hide reply keyboard',
-                      onPressed: () => setState(() => _keyboardOpen = false),
-                      icon:
-                          const Icon(Icons.keyboard_hide, color: Colors.white)),
-                ]),
-                VirtualKeyboard(
-                    height: 400,
-                    type: VirtualKeyboardType.Alphanumeric,
-                    textColor: AGLDemoColors.periwinkleColor,
-                    fontSize: 40,
-                    onKeyPress: _key),
-              ])),
-      ]);
+                  : () => setState(() => _keyboardOpen = true),
+              child: Container(
+                  padding: const EdgeInsets.all(18),
+                  constraints: const BoxConstraints(minHeight: 70),
+                  decoration: BoxDecoration(
+                      color: AGLDemoColors.resolutionBlueColor,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AGLDemoColors.periwinkleColor)),
+                  child: Text(
+                      _draft.isEmpty
+                          ? 'Tap to type a reply...'
+                          : '$_draft${_keyboardOpen ? '│' : ''}',
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: _draft.isEmpty
+                              ? AGLDemoColors.periwinkleColor
+                              : Colors.white,
+                          fontSize: 23)))),
+        ),
+        IconButton(
+            tooltip: 'Clear reply',
+            onPressed:
+                _draft.isEmpty ? null : () => setState(() => _draft = ''),
+            icon: const Icon(Icons.clear, color: Colors.white, size: 30)),
+        IconButton(
+            tooltip: 'Send reply',
+            onPressed:
+                _draft.trim().isEmpty || state.sending || thread.address.isEmpty
+                    ? null
+                    : _send,
+            icon: state.sending
+                ? const SizedBox(
+                    width: 28, height: 28, child: CircularProgressIndicator())
+                : const Icon(Icons.send, color: Colors.greenAccent, size: 34)),
+      ]),
+      if (_keyboardOpen)
+        Container(
+            key: _replyKeyboard,
+            margin: const EdgeInsets.only(top: 24, bottom: 16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            decoration: BoxDecoration(
+                color: AGLDemoColors.resolutionBlueColor,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                    color:
+                        AGLDemoColors.periwinkleColor.withValues(alpha: 0.35))),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Row(children: [
+                const Padding(
+                    padding: EdgeInsets.only(left: 8),
+                    child: Text('Reply keyboard',
+                        style: TextStyle(
+                            color: AGLDemoColors.periwinkleColor,
+                            fontSize: 18))),
+                const Spacer(),
+                IconButton(
+                    tooltip: 'Hide reply keyboard',
+                    onPressed: () => setState(() => _keyboardOpen = false),
+                    icon: const Icon(Icons.keyboard_hide, color: Colors.white)),
+              ]),
+              VirtualKeyboard(
+                  height: 400,
+                  type: VirtualKeyboardType.Alphanumeric,
+                  textColor: AGLDemoColors.periwinkleColor,
+                  fontSize: 40,
+                  onKeyPress: _key),
+            ])),
+    ]);
+  }
 }
