@@ -1,3 +1,4 @@
+import 'support/phone_cache.dart';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_ics_homescreen/data/services/contact_store.dart';
@@ -9,7 +10,8 @@ void main() {
         () async {
       final directory = await Directory.systemTemp.createTemp('agl-contacts-');
       addTearDown(() => directory.delete(recursive: true));
-      final store = ContactStore(File('${directory.path}/contacts.json'));
+      final store = ContactStore(File('${directory.path}/contacts.json'),
+          cache: testPhoneCache);
       const source =
           'BEGIN:VCARD\nVERSION:3.0\nFN:Private Name\nTEL:1234\nEND:VCARD';
       await store.save('AA:BB', source);

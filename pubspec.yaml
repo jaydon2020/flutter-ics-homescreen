@@ -63,6 +63,7 @@ dependencies:
   bluez_media_native: ^0.3.1
   bluez_obex_native: ^0.1.1
   pipewire_telephony_native: ^0.1.1
+  cryptography: ^2.9.0
 
 dependency_overrides:
   code_assets: ^2.1.0

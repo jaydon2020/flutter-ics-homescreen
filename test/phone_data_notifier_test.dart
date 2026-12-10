@@ -1,3 +1,4 @@
+import 'support/phone_cache.dart';
 import 'dart:async';
 import 'package:bluez_native/bluez_native.dart';
 import 'package:bluez_native/src/ffi/types.dart' show BlueZDeviceProps;
@@ -90,7 +91,8 @@ void main() {
       () async {
     final directory = await Directory.systemTemp.createTemp('agl-pbap-switch-');
     addTearDown(() => directory.delete(recursive: true));
-    final store = ContactStore(File('${directory.path}/contacts.json'));
+    final store = ContactStore(File('${directory.path}/contacts.json'),
+        cache: testPhoneCache);
     final gate = Completer<void>();
     final old = FakePbap()..pullGate = gate.future;
     final next = FakePbap()..name = 'Phone B';
@@ -122,7 +124,8 @@ void main() {
   test('permission denial retains only the selected phone cache', () async {
     final directory = await Directory.systemTemp.createTemp('agl-pbap-denied-');
     addTearDown(() => directory.delete(recursive: true));
-    final store = ContactStore(File('${directory.path}/contacts.json'));
+    final store = ContactStore(File('${directory.path}/contacts.json'),
+        cache: testPhoneCache);
     await store.save(
         'AA:AA', 'BEGIN:VCARD\nFN:Saved Alice\nTEL:1234\nEND:VCARD');
     await store.save(

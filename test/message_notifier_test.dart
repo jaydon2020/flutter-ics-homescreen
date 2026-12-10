@@ -1,3 +1,4 @@
+import 'support/phone_cache.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter_ics_homescreen/data/services/phone_data_limits.dart';
@@ -230,7 +231,7 @@ void main() {
       () async {
     final directory = await Directory.systemTemp.createTemp('agl-map-test-');
     addTearDown(() => directory.delete(recursive: true));
-    final store = MessageStore(directory);
+    final store = MessageStore(directory, cache: testPhoneCache);
     final backend = FakeMap()..failSend = true;
     final container = ProviderContainer(overrides: [
       bluetoothProvider.overrideWith(FakeBluetooth.new),
@@ -263,7 +264,7 @@ void main() {
       () async {
     final directory = await Directory.systemTemp.createTemp('agl-map-test-');
     addTearDown(() => directory.delete(recursive: true));
-    final store = MessageStore(directory);
+    final store = MessageStore(directory, cache: testPhoneCache);
     const props = BlueZObexMessageProps(
         objectPath: '/old/session/message1',
         folder: 'inbox',

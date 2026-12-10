@@ -4,10 +4,35 @@ import 'package:flutter/foundation.dart';
 
 import 'package:flutter_ics_homescreen/data/models/message_models.dart';
 import 'phone_data_limits.dart';
+import 'encrypted_phone_cache.dart';
 
 /// Private, atomic snapshots, isolated by Bluetooth address.
 class MessageStore {
-  MessageStore(this.directory);
+  MessageStore(this.directory, {this.cache = const EncryptedPhoneCache()}) {
+    _writes = _migrateLegacy().catchError((Object _) {
+      debugPrint('Could not inspect legacy message caches.');
+    });
+  }
+
+  Future<void> _migrateLegacy() async {
+    if (!await directory.exists()) return;
+    await for (final entry in directory.list(followLinks: false)) {
+      if (entry is! File) continue;
+      if (entry.path.endsWith('.json.tmp')) {
+        if (await entry.exists()) await entry.delete();
+      } else if (entry.path.endsWith('.json')) {
+        try {
+          await cache.migrate(entry, maxMessageCacheBytes,
+              'messages/${entry.uri.pathSegments.last}');
+        } catch (_) {
+          debugPrint(
+              'Legacy message cache could not be migrated to secure storage.');
+        }
+      }
+    }
+  }
+
+  final EncryptedPhoneCache cache;
   final Directory directory;
   Future<void> _writes = Future.value();
 
@@ -33,8 +58,10 @@ class MessageStore {
   Future<List<MessageItem>> load(String address) async {
     await _writes;
     final file = _file(address);
+    await cache.cleanInterrupted(file);
     if (!await file.exists()) return [];
-    final source = await readBoundedText(file, maxMessageCacheBytes);
+    final source = await cache.read(
+        file, maxMessageCacheBytes, 'messages/${file.uri.pathSegments.last}');
     final value = await compute(jsonDecode, source) as Map<String, dynamic>;
     if (value['version'] != 1 || value['address'] != address.toUpperCase()) {
       throw const FormatException('Message cache does not match the phone');
@@ -84,14 +111,8 @@ class MessageStore {
           'Message cache exceeds the supported size limit'));
     }
     return _queue(() async {
-      await directory.create(recursive: true);
-      await _protect('700', directory.path);
       final file = _file(address);
-      final temporary = File('${file.path}.tmp');
-      await temporary.create();
-      await _protect('600', temporary.path);
-      await temporary.writeAsString(source, flush: true);
-      await temporary.rename(file.path);
+      await cache.write(file, source, 'messages/${file.uri.pathSegments.last}');
     });
   }
 
@@ -101,12 +122,4 @@ class MessageStore {
         final temporary = File('${file.path}.tmp');
         if (await temporary.exists()) await temporary.delete();
       });
-
-  Future<void> _protect(String mode, String path) async {
-    if (!Platform.isLinux) return;
-    final result = await Process.run('chmod', [mode, path]);
-    if (result.exitCode != 0) {
-      throw FileSystemException('Cannot protect message cache', path);
-    }
-  }
 }

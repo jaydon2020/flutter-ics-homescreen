@@ -1,3 +1,4 @@
+import 'support/phone_cache.dart';
 import 'dart:io';
 import 'dart:convert';
 
@@ -24,7 +25,7 @@ void main() {
     final directory =
         await Directory.systemTemp.createTemp('agl-message-retention-');
     addTearDown(() => directory.delete(recursive: true));
-    final store = MessageStore(directory);
+    final store = MessageStore(directory, cache: testPhoneCache);
     final now = DateTime.now();
     final recent = MessageItem(
         props: BlueZObexMessageProps(
@@ -54,7 +55,7 @@ void main() {
     final directory =
         await Directory.systemTemp.createTemp('agl-message-store-test-');
     addTearDown(() => directory.delete(recursive: true));
-    final store = MessageStore(directory);
+    final store = MessageStore(directory, cache: testPhoneCache);
     final item = MessageItem(
         props: BlueZObexMessageProps(
             objectPath: '/session/message1',
@@ -65,7 +66,7 @@ void main() {
         body: 'José\n世界');
     await store.save('AA:BB', [item]);
     await store.save('CC:DD', [item.copyWith(body: 'Phone B')]);
-    final reopened = MessageStore(directory);
+    final reopened = MessageStore(directory, cache: testPhoneCache);
     expect((await reopened.load('aa:bb')).single.body, 'José\n世界');
     if (Platform.isLinux) {
       expect((await File('${directory.path}/aabb.json').stat()).mode & 0x1ff,

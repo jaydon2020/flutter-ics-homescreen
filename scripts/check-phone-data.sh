@@ -13,6 +13,7 @@ flutter analyze --no-pub \
   lib/data/models/message_models.dart \
   lib/data/services/bmessage_codec.dart \
   lib/data/services/contact_store.dart \
+  lib/data/services/encrypted_phone_cache.dart \
   lib/data/services/map_obex_backend.dart \
   lib/data/services/message_store.dart \
   lib/data/services/obex_backend.dart \

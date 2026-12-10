@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_ics_homescreen/data/models/phone_models.dart';
 import 'package:flutter_ics_homescreen/data/services/phone_parsers.dart';
 import 'phone_data_limits.dart';
+import 'encrypted_phone_cache.dart';
 
 void validatePhonebook(String source) {
   if (source.trim().isEmpty) return;
@@ -35,7 +36,15 @@ class CachedPhonebook {
 }
 
 class ContactStore {
-  ContactStore(this.file);
+  ContactStore(this.file, {this.cache = const EncryptedPhoneCache()}) {
+    _writes = cache
+        .migrate(file, maxContactCacheBytes, 'contacts')
+        .catchError((Object _) {
+      debugPrint(
+          'Legacy contact cache could not be migrated to secure storage.');
+    });
+  }
+  final EncryptedPhoneCache cache;
 
   final File file;
   Future<void> _writes = Future.value();
@@ -56,9 +65,10 @@ class ContactStore {
       address.toLowerCase().replaceAll(RegExp(r'[^0-9a-f]'), '');
 
   Future<Map<String, dynamic>> _read() async {
+    await cache.cleanInterrupted(file);
     if (!await file.exists()) return {};
     try {
-      final source = await readBoundedText(file, maxContactCacheBytes);
+      final source = await cache.read(file, maxContactCacheBytes, 'contacts');
       final data = await compute(jsonDecode, source) as Map<String, dynamic>;
       // Preserve the single-phone cache written by earlier releases.
       if (data['address'] is String && data['vcard'] is String) {
@@ -125,18 +135,12 @@ class ContactStore {
         'revision': revision,
         'listing': listing,
       };
-      await file.parent.create(recursive: true);
-      await _chmod('700', file.parent.path);
-      final temporary = File('${file.path}.tmp');
-      await temporary.create();
-      await _chmod('600', temporary.path);
       final encoded = jsonEncode({'version': 2, 'phones': phones});
       if (utf8.encode(encoded).length > maxContactCacheBytes) {
         throw const FormatException(
             'Contact cache exceeds the supported size limit');
       }
-      await temporary.writeAsString(encoded, flush: true);
-      await temporary.rename(file.path);
+      await cache.write(file, encoded, 'contacts');
     });
     _writes = write.then((_) {}, onError: (Object _, StackTrace __) {});
     return write;
@@ -156,24 +160,10 @@ class ContactStore {
         if (await file.exists()) await file.delete();
         return;
       }
-      await file.parent.create(recursive: true);
-      await _chmod('700', file.parent.path);
-      await temporary.create();
-      await _chmod('600', temporary.path);
-      await temporary.writeAsString(
-        jsonEncode({'version': 2, 'phones': phones}),
-        flush: true,
-      );
-      await temporary.rename(file.path);
+      await cache.write(
+          file, jsonEncode({'version': 2, 'phones': phones}), 'contacts');
     });
     _writes = write.then((_) {}, onError: (Object _, StackTrace __) {});
     return write;
-  }
-
-  Future<void> _chmod(String mode, String path) async {
-    final result = await Process.run('chmod', [mode, path]);
-    if (result.exitCode != 0) {
-      throw FileSystemException('Cannot protect contact cache', path);
-    }
   }
 }
