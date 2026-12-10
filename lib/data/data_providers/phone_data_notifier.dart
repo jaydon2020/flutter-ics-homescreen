@@ -135,6 +135,12 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
           (event) {
             if (!_isCurrent(generation, backend)) return;
             final payload = event.payload;
+            if (payload is BlueZObexObjectRemoved &&
+                payload.interfaceName == 'org.bluez.obex.Session1' &&
+                payload.objectPath == backend.sessionPath) {
+              unawaited(_handleServiceLoss());
+              return;
+            }
             if (payload is BlueZObexTransferProps) _recordTransfer(payload);
           },
           onError: (Object error) {
@@ -184,10 +190,15 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
   }
 
   Future<void> _handleServiceLoss() async {
+    final generation = _generation;
+    final saved = state;
     await _disconnect();
-    if (_disposed || _requestedAddress != null) return;
-    state = state.copyWith(
+    if (_disposed || _generation != generation + 1 || _requestedAddress != null)
+      return;
+    state = saved.copyWith(
       status: PhoneConnectionStatus.error,
+      busy: false,
+      pbapAvailable: false,
       error: 'Bluetooth data service disconnected',
     );
   }

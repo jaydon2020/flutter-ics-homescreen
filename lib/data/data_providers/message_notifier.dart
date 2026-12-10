@@ -117,6 +117,13 @@ class MessageNotifier extends Notifier<MessagesState> {
         if (!_current(generation, backend)) return;
         _events = backend.events.listen((event) {
           if (!_current(generation, backend)) return;
+          final payload = event.payload;
+          if (payload is BlueZObexObjectRemoved &&
+              payload.interfaceName == 'org.bluez.obex.Session1' &&
+              payload.objectPath == backend.sessionPath) {
+            unawaited(_handleServiceLoss());
+            return;
+          }
           final added = event.payload is BlueZObexObjectAdded &&
               (event.payload! as BlueZObexObjectAdded).interfaceName ==
                   'org.bluez.obex.Message1';

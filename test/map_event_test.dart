@@ -20,6 +20,53 @@ class _PausedMap extends FakeMap {
 }
 
 void main() {
+  test(
+      'MAP session removal marks it unavailable and Retry reconnects without changing Bluetooth',
+      () async {
+    final old = FakeMap();
+    final replacement = FakeMap();
+    var opens = 0;
+    final container = ProviderContainer(overrides: [
+      bluetoothProvider.overrideWith(FakeBluetooth.new),
+      mapObexBackendFactoryProvider
+          .overrideWithValue(() => opens++ == 0 ? old : replacement),
+      messageStoreProvider.overrideWithValue(null),
+    ]);
+    addTearDown(container.dispose);
+    container.read(messagesProvider);
+    (container.read(bluetoothProvider.notifier) as FakeBluetooth)
+        .publish(BluetoothState(devices: [
+      BlueZDevice.internal(
+          Object(),
+          const BlueZDeviceProps(
+              objectPath: '/phone',
+              address: 'AA:BB',
+              paired: true,
+              connected: true,
+              uuids: [bluetoothMapMessageAccessServerUuid]))
+    ]));
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    old.controller.add(const BlueZObexEvent(
+        BlueZObexEventType.objectRemoved,
+        BlueZObexObjectRemoved(
+            objectPath: '/other-session',
+            interfaceName: 'org.bluez.obex.Session1')));
+    await Future<void>.delayed(Duration.zero);
+    expect(container.read(messagesProvider).status,
+        MessagesConnectionStatus.connected);
+    old.controller.add(const BlueZObexEvent(
+        BlueZObexEventType.objectRemoved,
+        BlueZObexObjectRemoved(
+            objectPath: '/map', interfaceName: 'org.bluez.obex.Session1')));
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(container.read(messagesProvider).status,
+        MessagesConnectionStatus.error);
+    await container.read(messagesProvider.notifier).retry();
+    expect(replacement.address, 'AA:BB');
+    expect(container.read(messagesProvider).status,
+        MessagesConnectionStatus.connected);
+  });
+
   test('incoming events during sync trigger one follow-up refresh', () async {
     final backend = _PausedMap()..removedTransfer = true;
     BlueZObexMessageProps message(String path) => BlueZObexMessageProps(

@@ -20,6 +20,8 @@ class FakeBluetooth extends BluetoothNotifier {
 }
 
 class FakeMap implements MapObexBackend {
+  @override
+  String? get sessionPath => '/map';
   final controller = StreamController<BlueZObexEvent>.broadcast();
   Future<void>? openGate;
   Future<void>? listGate;

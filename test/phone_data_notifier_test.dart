@@ -60,6 +60,51 @@ class FakePbap extends Fake implements ObexBackend {
 }
 
 void main() {
+  test('PBAP session loss preserves cached display and allows Retry', () async {
+    final old = FakePbap();
+    final replacement = FakePbap();
+    var opens = 0;
+    final container = ProviderContainer(overrides: [
+      bluetoothProvider.overrideWith(FakeBluetooth.new),
+      obexBackendFactoryProvider
+          .overrideWithValue(() => opens++ == 0 ? old : replacement),
+      contactStoreProvider.overrideWithValue(null),
+    ]);
+    addTearDown(container.dispose);
+    container.read(phoneDataProvider);
+    (container.read(bluetoothProvider.notifier) as FakeBluetooth)
+        .publish(BluetoothState(devices: [
+      BlueZDevice.internal(
+          Object(),
+          const BlueZDeviceProps(
+              objectPath: '/phone',
+              address: 'AA:BB',
+              paired: true,
+              connected: true,
+              uuids: [bluetoothPbapPhonebookServerUuid]))
+    ]));
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    old.controller.add(const BlueZObexEvent(
+        BlueZObexEventType.objectRemoved,
+        BlueZObexObjectRemoved(
+            objectPath: '/unrelated',
+            interfaceName: 'org.bluez.obex.Session1')));
+    await Future<void>.delayed(Duration.zero);
+    expect(
+        container.read(phoneDataProvider).status, PhoneConnectionStatus.ready);
+    old.controller.add(const BlueZObexEvent(
+        BlueZObexEventType.objectRemoved,
+        BlueZObexObjectRemoved(
+            objectPath: '/pbap', interfaceName: 'org.bluez.obex.Session1')));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(
+        container.read(phoneDataProvider).status, PhoneConnectionStatus.error);
+    expect(container.read(phoneDataProvider).contacts.single.name, 'Alice');
+    await container.read(phoneDataProvider.notifier).retry();
+    expect(
+        container.read(phoneDataProvider).status, PhoneConnectionStatus.ready);
+  });
+
   test('MAP completion cannot discard the PBAP completion snapshot', () async {
     final backend = FakePbap();
     final container = ProviderContainer(overrides: [

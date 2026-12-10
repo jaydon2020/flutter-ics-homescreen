@@ -2,6 +2,7 @@ import 'package:bluez_obex_native/bluez_obex_native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 abstract interface class MapObexBackend {
+  String? get sessionPath;
   Stream<BlueZObexEvent> get events;
   Future<void> open(String address);
   Future<void> close();
@@ -27,6 +28,9 @@ class NativeMapObexBackend implements MapObexBackend {
   BlueZObexClient? _client;
   BlueZObexSession? _session;
   int _generation = 0;
+
+  @override
+  String? get sessionPath => _session?.objectPath;
 
   BlueZObexClient get _connected =>
       _client ?? (throw StateError('MAP is not connected'));
