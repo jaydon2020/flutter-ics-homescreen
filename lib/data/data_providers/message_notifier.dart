@@ -394,6 +394,7 @@ class MessageNotifier extends Notifier<MessagesState> {
         }
         await publishBodies();
         await _persist(generation);
+        _check(generation, backend);
         if (failures > 0 || _listingLimited || bodyLimited) {
           state = state.copyWith(
               error:
