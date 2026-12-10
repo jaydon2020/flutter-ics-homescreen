@@ -40,7 +40,7 @@ class MessageItem {
       ? props.recipientAddress
       : (props.replyTo.isNotEmpty ? props.replyTo : props.senderAddress);
   DateTime get time =>
-      DateTime.tryParse(props.timestamp) ??
+      DateTime.tryParse(props.timestamp)?.toLocal() ??
       DateTime.fromMillisecondsSinceEpoch(0);
   MessageItem copyWith({BlueZObexMessageProps? props, String? body}) =>
       MessageItem(props: props ?? this.props, body: body ?? this.body);
