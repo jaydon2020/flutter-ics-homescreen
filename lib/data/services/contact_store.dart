@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 
 import 'package:flutter_ics_homescreen/data/models/phone_models.dart';
 import 'package:flutter_ics_homescreen/data/services/phone_parsers.dart';
+import 'phone_data_limits.dart';
 
 void validatePhonebook(String source) {
   if (source.trim().isEmpty) return;
@@ -11,6 +13,10 @@ void validatePhonebook(String source) {
     throw const FormatException('Received an incomplete phonebook');
   }
 }
+
+List<PhoneContact> parseAndSortContacts(String source) =>
+    parseVCardContacts(source)
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
 class CachedPhonebook {
   CachedPhonebook({
@@ -25,8 +31,7 @@ class CachedPhonebook {
   final String? revision;
   final String? listing;
 
-  List<PhoneContact> get contacts => parseVCardContacts(source)
-    ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  List<PhoneContact> get contacts => parseAndSortContacts(source);
 }
 
 class ContactStore {
@@ -53,8 +58,8 @@ class ContactStore {
   Future<Map<String, dynamic>> _read() async {
     if (!await file.exists()) return {};
     try {
-      final data =
-          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+      final source = await readBoundedText(file, maxContactCacheBytes);
+      final data = await compute(jsonDecode, source) as Map<String, dynamic>;
       // Preserve the single-phone cache written by earlier releases.
       if (data['address'] is String && data['vcard'] is String) {
         final key = _key(data['address'] as String);
@@ -83,6 +88,10 @@ class ContactStore {
       return null;
     }
     if (_key(entry['address'] as String) != key) return null;
+    if (utf8.encode(entry['vcard'] as String).length > maxPhonebookBytes) {
+      throw const FormatException(
+          'Cached phonebook exceeds the supported size limit');
+    }
     validatePhonebook(entry['vcard'] as String);
     return CachedPhonebook(
       address: entry['address'] as String,
@@ -101,6 +110,10 @@ class ContactStore {
     // A phone switch can finish a previous disk write while the next one starts.
     final write = _writes.then((_) async {
       validatePhonebook(source);
+      if (utf8.encode(source).length > maxPhonebookBytes) {
+        throw const FormatException(
+            'Phonebook exceeds the supported size limit');
+      }
       final data = await _read();
       final phones = data['phones'] is Map
           ? Map<String, dynamic>.from(data['phones'] as Map)
@@ -117,10 +130,12 @@ class ContactStore {
       final temporary = File('${file.path}.tmp');
       await temporary.create();
       await _chmod('600', temporary.path);
-      await temporary.writeAsString(
-        jsonEncode({'version': 2, 'phones': phones}),
-        flush: true,
-      );
+      final encoded = jsonEncode({'version': 2, 'phones': phones});
+      if (utf8.encode(encoded).length > maxContactCacheBytes) {
+        throw const FormatException(
+            'Contact cache exceeds the supported size limit');
+      }
+      await temporary.writeAsString(encoded, flush: true);
       await temporary.rename(file.path);
     });
     _writes = write.then((_) {}, onError: (Object _, StackTrace __) {});

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter_ics_homescreen/data/services/phone_data_limits.dart';
 
 import 'package:bluez_native/bluez_native.dart';
 import 'package:bluez_native/src/ffi/types.dart' show BlueZDeviceProps;
@@ -148,6 +149,52 @@ class FakeMap implements MapObexBackend {
 }
 
 void main() {
+  test('caps large listings and reports skipped oversized message bodies',
+      () async {
+    final backend = FakeMap()..removedTransfer = true;
+    for (var i = 0; i < maxMessagesPerFolder + 1; i++) {
+      backend.inbox.add(BlueZObexMessageProps(
+          objectPath: '/inbox/$i',
+          folder: 'inbox',
+          senderAddress: '1234',
+          timestamp: DateTime.now().toIso8601String(),
+          size: maxMessageBytes + 1));
+    }
+    final container = ProviderContainer(overrides: [
+      bluetoothProvider.overrideWith(FakeBluetooth.new),
+      mapObexBackendFactoryProvider.overrideWithValue(() => backend),
+      messageStoreProvider.overrideWithValue(null),
+    ]);
+    addTearDown(container.dispose);
+    container.read(messagesProvider);
+    final finished = Completer<void>();
+    final sub = container.listen(messagesProvider, (old, next) {
+      if (next.status == MessagesConnectionStatus.connected &&
+          !next.syncing &&
+          next.totalCount == maxMessagesPerFolder &&
+          !finished.isCompleted) finished.complete();
+    });
+    addTearDown(sub.close);
+    (container.read(bluetoothProvider.notifier) as FakeBluetooth)
+        .publish(BluetoothState(devices: [
+      BlueZDevice.internal(
+          Object(),
+          const BlueZDeviceProps(
+              objectPath: '/device',
+              address: 'AA:BB',
+              paired: true,
+              connected: true,
+              uuids: [bluetoothMapMessageAccessServerUuid]))
+    ]));
+    await finished.future.timeout(const Duration(seconds: 5));
+    expect(backend.downloads, isEmpty);
+    expect(container.read(messagesProvider).totalCount, maxMessagesPerFolder);
+    expect(container.read(messagesProvider).error,
+        contains('Message limit reached'));
+    expect(container.read(messagesProvider).error,
+        contains('500 messages could not'));
+  });
+
   test(
       'filters to three months even when the phone ignores date filters and blocks sending during sync',
       () async {

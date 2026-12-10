@@ -2,14 +2,19 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../models/phone_models.dart';
+import 'phone_data_limits.dart';
 
 List<PhoneContact> parseVCardContacts(String source) => _vCardBlocks(source)
+    .take(maxContacts)
     .map(_contactFromVCard)
     .whereType<PhoneContact>()
     .toList();
 
-List<RecentCall> parseVCardRecents(String source) =>
-    _vCardBlocks(source).map(_recentFromVCard).whereType<RecentCall>().toList();
+List<RecentCall> parseVCardRecents(String source) => _vCardBlocks(source)
+    .take(maxRecentCalls)
+    .map(_recentFromVCard)
+    .whereType<RecentCall>()
+    .toList();
 
 List<String> _vCardBlocks(String source) {
   final unfolded = _unfoldVCard(source);
@@ -145,6 +150,7 @@ Uint8List? _photo(List<_VCardValue> values) {
   if (encoded == null || encoded.isEmpty || encoded.startsWith('http')) {
     return null;
   }
+  if (encoded.length > (maxContactPhotoBytes * 4 ~/ 3) + 4) return null;
   try {
     return base64Decode(encoded);
   } on FormatException {

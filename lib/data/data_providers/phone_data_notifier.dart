@@ -9,6 +9,7 @@ import 'package:flutter_ics_homescreen/data/models/phone_models.dart';
 import 'package:flutter_ics_homescreen/data/services/contact_store.dart';
 import 'package:flutter_ics_homescreen/data/services/obex_backend.dart';
 import 'package:flutter_ics_homescreen/data/services/phone_parsers.dart';
+import 'package:flutter_ics_homescreen/data/services/phone_data_limits.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final obexBackendFactoryProvider = Provider<ObexBackend Function()>(
@@ -53,10 +54,13 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
     if (!_isCurrent(generation)) return;
     try {
       final cached = await ref.read(contactStoreProvider)?.load(address);
+      final contacts = cached == null
+          ? <PhoneContact>[]
+          : await compute(parseAndSortContacts, cached.source);
       if (!_isCurrent(generation)) return;
       _cachedPhonebook = cached;
       state = state.copyWith(
-        contacts: cached?.contacts ?? const [],
+        contacts: contacts,
         contactsAddress: address,
       );
     } catch (error) {
@@ -193,8 +197,11 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
     final generation = _generation;
     final saved = state;
     await _disconnect();
-    if (_disposed || _generation != generation + 1 || _requestedAddress != null)
+    if (_disposed ||
+        _generation != generation + 1 ||
+        _requestedAddress != null) {
       return;
+    }
     state = saved.copyWith(
       status: PhoneConnectionStatus.error,
       busy: false,
@@ -291,6 +298,7 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
         final file = File(target);
         if (await file.exists()) await file.delete();
         if (!_isCurrent(generation, backend)) return;
+        _transferSnapshots.clear();
         final transfer = await backend.pullAllPhonebook(
           target,
           filters: const {
@@ -303,7 +311,7 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
           backend: backend,
           generation: generation,
         );
-        final source = await file.readAsString();
+        final source = await readBoundedText(file, maxPhonebookBytes);
         validatePhonebook(source);
         if (source.trim().isEmpty && await backend.phonebookSize() != 0) {
           throw const FormatException('Received an incomplete phonebook');
@@ -315,14 +323,24 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
           revision: revision,
           listing: listing,
         );
+        final contacts = await compute(parseAndSortContacts, source);
+        if (!_isCurrent(generation, backend)) return;
         state = state.copyWith(
-          contacts: updated.contacts,
+          contacts: contacts,
           contactsAddress: address,
           pbapAvailable: true,
           clearError: state.error?.startsWith('Contacts ') ?? false,
         );
         _cachedPhonebook = updated;
         await _saveContacts(updated, generation, backend);
+        if (_isCurrent(generation, backend) &&
+            RegExp('BEGIN:VCARD', caseSensitive: false)
+                    .allMatches(source)
+                    .length >
+                maxContacts) {
+          _setError(
+              'Showing the first $maxContacts contacts. The phonebook exceeds the supported contact limit.');
+        }
       } catch (error) {
         if (!_isCurrent(generation, backend)) return;
         state = state.copyWith(
@@ -402,8 +420,12 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
         };
         final sorted = unique.values.toList()
           ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+        if (sorted.length > maxRecentCalls) {
+          _setError(
+              'Showing the latest $maxRecentCalls calls. Call history exceeds the supported limit.');
+        }
         state = state.copyWith(
-          recents: sorted,
+          recents: sorted.take(maxRecentCalls).toList(),
           clearError:
               state.error?.startsWith('Call history unavailable:') ?? false,
         );
@@ -426,12 +448,21 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
       throw StateError('Phone disconnected');
     }
     await backend.selectPhonebook('int', phonebook);
+    _transferSnapshots.clear();
     final transfer = await backend.pullAllPhonebook(
       target,
       filters: const {'Format': 'vcard30'},
     );
     await _waitForTransfer(transfer, backend: backend, generation: generation);
-    return parseVCardRecents(await File(target).readAsString());
+    final source = await readBoundedText(File(target), maxPhonebookBytes);
+    final recents = await compute(parseVCardRecents, source);
+    if (_isCurrent(generation, backend) &&
+        RegExp('BEGIN:VCARD', caseSensitive: false).allMatches(source).length >
+            maxRecentCalls) {
+      _setError(
+          'Showing the first $maxRecentCalls calls per phonebook. Call history exceeds the supported limit.');
+    }
+    return recents;
   }
 
   bool _transferFinished(BlueZObexTransferProps? props) =>
@@ -507,6 +538,12 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
           inactivityDeadline = DateTime.now().add(
             const Duration(seconds: 30),
           );
+        }
+        if (props.size > maxPhonebookBytes ||
+            props.transferred > maxPhonebookBytes) {
+          await backend.cancelTransfer(id);
+          throw const FormatException(
+              'Phonebook exceeds the supported size limit');
         }
         final status = props.status.toLowerCase();
         if (status == 'complete') return;
