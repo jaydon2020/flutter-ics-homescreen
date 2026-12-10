@@ -1,5 +1,6 @@
 import 'package:bluez_native/bluez_native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'dart:ui' show SemanticsAction;
 import 'package:flutter_ics_homescreen/export.dart';
 import 'package:flutter_ics_homescreen/presentation/common_widget/agl_text_keyboard.dart';
 import 'package:flutter_ics_homescreen/presentation/screens/settings/settings_screens/bluetooth/widgets/bluetooth_pairing_request.dart';
@@ -102,6 +103,18 @@ void main() {
               ? 'Enter a numeric PIN'
               : 'Enter the passkey shown'),
           findsOneWidget);
+      final semantics = tester.ensureSemantics();
+      expect(
+          tester
+              .getSemantics(find.bySemanticsLabel('1'))
+              .getSemanticsData()
+              .hasAction(SemanticsAction.tap),
+          isTrue);
+      semantics.dispose();
+      await tester.enterText(find.byType(TextField), 'a12b');
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          '12');
+      await tester.enterText(find.byType(TextField), '');
       final keyboard = find.byKey(const ValueKey('agl-numeric-keyboard'));
       expect(keyboard, findsOneWidget);
       // The last row must receive taps even over the underlying navigation.
@@ -112,14 +125,15 @@ void main() {
           '0');
       await tester.tap(find.byIcon(Icons.backspace_outlined));
       await tester.pump();
-      expect(
-          tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus,
-          isTrue);
+      // The keypad participates in keyboard focus traversal.
+      await tester.tap(find.byType(TextField));
+      await tester.pump();
       expect(find.text('q'), findsNothing);
       expect(find.text('.'), findsNothing);
       final controller =
           tester.widget<TextField>(find.byType(TextField)).controller!;
-      expect(tester.widget<TextField>(find.byType(TextField)).readOnly, isTrue);
+      expect(
+          tester.widget<TextField>(find.byType(TextField)).readOnly, isFalse);
       for (final digit in '001234'.split('')) {
         await tester
             .tap(find.descendant(of: keyboard, matching: find.text(digit)));

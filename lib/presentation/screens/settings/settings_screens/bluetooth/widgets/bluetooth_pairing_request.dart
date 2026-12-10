@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:flutter/services.dart';
 
 import 'package:bluez_native/bluez_native.dart';
 import 'package:flutter_ics_homescreen/presentation/common_widget/agl_text_keyboard.dart';
@@ -27,6 +28,9 @@ class _BluetoothPairingRequestState
     extends ConsumerState<BluetoothPairingRequest> {
   final TextEditingController _controller = TextEditingController();
   final FocusNode _inputFocus = FocusNode();
+  final FocusScopeNode _pairingFocus = FocusScopeNode(
+      debugLabel: 'Bluetooth pairing',
+      traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop);
   bool _keyboardVisible = true;
   String? _inputError;
 
@@ -55,6 +59,7 @@ class _BluetoothPairingRequestState
   @override
   void dispose() {
     _inputFocus.dispose();
+    _pairingFocus.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -79,104 +84,107 @@ class _BluetoothPairingRequestState
     return Positioned.fill(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
-        child: Material(
-          color: const Color(0xB20A1238),
-          child: Column(children: [
-            Expanded(
-                child: Center(
-              child: BluetoothDialog(
-                title: 'Pairing Request',
-                body: Column(
-                  children: [
-                    // ── Device name (most prominent, native convention) ──
-                    Text(
-                      deviceName,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 42,
-                        fontWeight: FontWeight.w500,
+        child: FocusScope(
+          autofocus: true,
+          node: _pairingFocus,
+          child: Material(
+            color: const Color(0xB20A1238),
+            child: Column(children: [
+              Expanded(
+                  child: Center(
+                child: BluetoothDialog(
+                  title: 'Pairing Request',
+                  body: Column(
+                    children: [
+                      // ── Device name (most prominent, native convention) ──
+                      Text(
+                        deviceName,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 42,
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 24),
+                      const SizedBox(height: 24),
 
-                    // ── Code display / input / switch description ──
-                    if (isInput)
-                      _PairingCodeInput(
-                        controller: _controller,
-                        focusNode: _inputFocus,
-                        onTap: () {
-                          _inputFocus.requestFocus();
-                          setState(() => _keyboardVisible = true);
-                        },
-                        isPasskey: request.requestType ==
-                            AgentRequestType.requestPasskey,
-                      )
-                    else if (code != null)
-                      _PairingCodeCard(code: code),
+                      // ── Code display / input / switch description ──
+                      if (isInput)
+                        _PairingCodeInput(
+                          controller: _controller,
+                          focusNode: _inputFocus,
+                          onTap: () {
+                            _inputFocus.requestFocus();
+                            setState(() => _keyboardVisible = true);
+                          },
+                          isPasskey: request.requestType ==
+                              AgentRequestType.requestPasskey,
+                        )
+                      else if (code != null)
+                        _PairingCodeCard(code: code),
 
-                    if (_inputError != null) ...[
-                      const SizedBox(height: 12),
-                      Text(_inputError!,
-                          style: const TextStyle(
-                              color: Colors.orangeAccent, fontSize: 22)),
+                      if (_inputError != null) ...[
+                        const SizedBox(height: 12),
+                        Text(_inputError!,
+                            style: const TextStyle(
+                                color: Colors.orangeAccent, fontSize: 22)),
+                      ],
+                      if (isInput || code != null) const SizedBox(height: 20),
+
+                      // ── Instruction text (secondary, below code) ──
+                      Text(
+                        isInput
+                            ? request.requestType ==
+                                    AgentRequestType.requestPasskey
+                                ? 'Enter the six-digit passkey shown on your device.'
+                                : 'Enter your device’s numeric pairing PIN.'
+                            : code == null
+                                ? 'Allow this device to pair?'
+                                : 'Confirm this code matches your device.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: AGLDemoColors.periwinkleColor,
+                          fontSize: 26,
+                          height: 1.4,
+                        ),
+                      ),
                     ],
-                    if (isInput || code != null) const SizedBox(height: 20),
-
-                    // ── Instruction text (secondary, below code) ──
-                    Text(
-                      isInput
-                          ? request.requestType ==
-                                  AgentRequestType.requestPasskey
-                              ? 'Enter the six-digit passkey shown on your device.'
-                              : 'Enter your device’s numeric pairing PIN.'
-                          : code == null
-                              ? 'Allow this device to pair?'
-                              : 'Confirm this code matches your device.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: AGLDemoColors.periwinkleColor,
-                        fontSize: 26,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
+                  ),
+                  cancelLabel: 'Cancel',
+                  onCancel: () => notifier.respondToPairing(accepted: false),
+                  confirmLabel: 'Confirm',
+                  onConfirm: () {
+                    final error = pairingInputError(
+                        request.requestType, _controller.text);
+                    if (error != null) {
+                      setState(() {
+                        _inputError = error;
+                        _keyboardVisible = true;
+                      });
+                      _inputFocus.requestFocus();
+                      return;
+                    }
+                    notifier.respondToPairing(
+                        accepted: true,
+                        response: isInput ? _controller.text : null);
+                  },
                 ),
-                cancelLabel: 'Cancel',
-                onCancel: () => notifier.respondToPairing(accepted: false),
-                confirmLabel: 'Confirm',
-                onConfirm: () {
-                  final error =
-                      pairingInputError(request.requestType, _controller.text);
-                  if (error != null) {
-                    setState(() {
-                      _inputError = error;
-                      _keyboardVisible = true;
-                    });
-                    _inputFocus.requestFocus();
-                    return;
-                  }
-                  notifier.respondToPairing(
-                      accepted: true,
-                      response: isInput ? _controller.text : null);
-                },
-              ),
-            )),
-            if (isInput && _keyboardVisible)
-              ExcludeFocus(
-                  child: AglTextKeyboard(
-                controller: _controller,
-                type: VirtualKeyboardType.Numeric,
-                onChanged: (_) {
-                  if (_inputError != null) setState(() => _inputError = null);
-                },
-                maxLength:
-                    request.requestType == AgentRequestType.requestPasskey
-                        ? 6
-                        : 16,
-                onSubmit: () => setState(() => _keyboardVisible = false),
               )),
-          ]),
+              if (isInput && _keyboardVisible)
+                AglTextKeyboard(
+                  controller: _controller,
+                  type: VirtualKeyboardType.Numeric,
+                  onChanged: (_) {
+                    if (_inputError != null) setState(() => _inputError = null);
+                  },
+                  maxLength:
+                      request.requestType == AgentRequestType.requestPasskey
+                          ? 6
+                          : 16,
+                  onSubmit: () => setState(() => _keyboardVisible = false),
+                ),
+            ]),
+          ),
         ),
       ),
     );
@@ -250,7 +258,7 @@ class _PairingCodeInput extends StatelessWidget {
         controller: controller,
         focusNode: focusNode,
         autofocus: true,
-        readOnly: true,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
         showCursor: true,
         onTap: onTap,
         textAlign: TextAlign.center,

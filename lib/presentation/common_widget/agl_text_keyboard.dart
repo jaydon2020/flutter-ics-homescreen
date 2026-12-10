@@ -124,6 +124,16 @@ class _AglTextKeyboardState extends State<AglTextKeyboard> {
                     button: true,
                     label: label,
                     excludeSemantics: true,
+                    onTap: () => handleKey(
+                        label == 'Done' || label == 'Backspace'
+                            ? VirtualKeyboardKey(
+                                keyType: VirtualKeyboardKeyType.Action,
+                                action: label == 'Done'
+                                    ? VirtualKeyboardKeyAction.Return
+                                    : VirtualKeyboardKeyAction.Backspace)
+                            : VirtualKeyboardKey(
+                                keyType: VirtualKeyboardKeyType.String,
+                                text: label)),
                     child: Material(
                       color: AGLDemoColors.backgroundInsetColor,
                       borderRadius: BorderRadius.circular(12),

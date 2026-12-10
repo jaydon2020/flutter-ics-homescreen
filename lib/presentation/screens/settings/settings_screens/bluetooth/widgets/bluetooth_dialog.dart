@@ -219,11 +219,15 @@ class _DialogActions extends StatelessWidget {
           ],
           // Confirm — filled primary button (affirmative, right side)
           Expanded(
-            child: GenericButton(
-              height: 80,
-              width: double.infinity,
-              text: confirmLabel,
-              onTap: onConfirm,
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 80),
+                backgroundColor: AGLDemoColors.resolutionBlueColor,
+                foregroundColor: Colors.white,
+                textStyle: const TextStyle(fontSize: 36),
+              ),
+              onPressed: onConfirm,
+              child: Text(confirmLabel),
             ),
           ),
         ],
@@ -243,27 +247,15 @@ class _OutlineButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 80,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: AGLDemoColors.periwinkleColor.withValues(alpha: 0.35),
-            width: 1,
-          ),
-          borderRadius: BorderRadius.circular(4),
-          color: Colors.white.withValues(alpha: 0.04),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: AGLDemoColors.periwinkleColor,
-            fontSize: 40,
-          ),
-        ),
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 80),
+        foregroundColor: AGLDemoColors.periwinkleColor,
+        side: const BorderSide(color: AGLDemoColors.periwinkleColor),
+        textStyle: const TextStyle(fontSize: 36),
       ),
+      onPressed: onTap,
+      child: Text(label),
     );
   }
 }
