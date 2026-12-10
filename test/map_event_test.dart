@@ -1,0 +1,62 @@
+import 'dart:async';
+import 'package:bluez_native/bluez_native.dart';
+import 'package:bluez_native/src/ffi/types.dart' show BlueZDeviceProps;
+import 'package:bluez_obex_native/bluez_obex_native.dart' hide BlueZDevice;
+import 'package:flutter_ics_homescreen/export.dart';
+import 'package:flutter_ics_homescreen/data/services/map_obex_backend.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'message_notifier_test.dart' show FakeMap, FakeBluetooth;
+
+class _PausedMap extends FakeMap {
+  final started = Completer<void>();
+  final release = Completer<void>();
+  @override
+  Future<BlueZObexTransferResult> getMessage(String path, String target,
+      {bool attachment = false}) async {
+    if (!started.isCompleted) started.complete();
+    await release.future;
+    return super.getMessage(path, target, attachment: attachment);
+  }
+}
+
+void main() {
+  test('incoming events during sync trigger one follow-up refresh', () async {
+    final backend = _PausedMap()..removedTransfer = true;
+    BlueZObexMessageProps message(String path) => BlueZObexMessageProps(
+        objectPath: path,
+        folder: 'inbox',
+        senderAddress: '1234',
+        timestamp: DateTime.now().toIso8601String());
+    backend.inbox.add(message('/inbox/1'));
+    final container = ProviderContainer(overrides: [
+      bluetoothProvider.overrideWith(FakeBluetooth.new),
+      mapObexBackendFactoryProvider.overrideWithValue(() => backend),
+      messageStoreProvider.overrideWithValue(null),
+    ]);
+    addTearDown(container.dispose);
+    container.read(messagesProvider);
+    (container.read(bluetoothProvider.notifier) as FakeBluetooth)
+        .publish(BluetoothState(devices: [
+      BlueZDevice.internal(
+          Object(),
+          const BlueZDeviceProps(
+              objectPath: '/phone',
+              address: 'AA:BB',
+              connected: true,
+              paired: true,
+              uuids: [bluetoothMapMessageAccessServerUuid]))
+    ]));
+    await backend.started.future.timeout(const Duration(seconds: 5));
+    final incoming = message('/inbox/2');
+    backend.inbox.add(incoming);
+    backend.controller
+        .add(BlueZObexEvent(BlueZObexEventType.message, incoming));
+    await Future<void>.delayed(Duration.zero);
+    backend.release.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    expect(container.read(messagesProvider).syncing, isFalse);
+    expect(container.read(messagesProvider).threads.single.messages.length, 2);
+    expect(backend.downloads, ['/inbox/1', '/inbox/2']);
+    expect(backend.offsets.length, 4);
+  });
+}

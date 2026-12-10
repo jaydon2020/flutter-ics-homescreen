@@ -33,6 +33,7 @@ class MessageNotifier extends Notifier<MessagesState> {
   int _fileNumber = 0;
   bool _disposed = false;
   bool _operating = false;
+  bool _refreshPending = false;
   String? _requestedAddress;
 
   bool _current(int generation, [MapObexBackend? backend]) =>
@@ -84,6 +85,7 @@ class MessageNotifier extends Notifier<MessagesState> {
   Future<void> _connect(String address, String name) async {
     final generation = ++_generation;
     _requestedAddress = address;
+    _refreshPending = false;
     _refreshTimer?.cancel();
     _remotePaths.clear();
     state = MessagesState(
@@ -114,7 +116,7 @@ class MessageNotifier extends Notifier<MessagesState> {
         await backend.open(address).timeout(const Duration(seconds: 15));
         if (!_current(generation, backend)) return;
         _events = backend.events.listen((event) {
-          if (!_current(generation, backend) || _operating) return;
+          if (!_current(generation, backend)) return;
           final added = event.payload is BlueZObexObjectAdded &&
               (event.payload! as BlueZObexObjectAdded).interfaceName ==
                   'org.bluez.obex.Message1';
@@ -122,10 +124,8 @@ class MessageNotifier extends Notifier<MessagesState> {
               (event.payload! as BlueZObexObjectRemoved).interfaceName ==
                   'org.bluez.obex.Message1';
           if (event.type == BlueZObexEventType.message || added || removed) {
-            _refreshTimer?.cancel();
-            _refreshTimer = Timer(const Duration(milliseconds: 500), () {
-              if (_current(generation, backend)) unawaited(refresh());
-            });
+            _refreshPending = true;
+            if (!_operating) _scheduleRefresh(generation, backend);
           }
         }, onError: (Object error) {
           _report(
@@ -160,6 +160,7 @@ class MessageNotifier extends Notifier<MessagesState> {
   Future<void> _disconnect() async {
     ++_generation;
     _requestedAddress = null;
+    _refreshPending = false;
     _remotePaths.clear();
     _refreshTimer?.cancel();
     state = const MessagesState();
@@ -219,10 +220,22 @@ class MessageNotifier extends Notifier<MessagesState> {
         await operation(generation, backend);
       } finally {
         _operating = false;
+        if (_current(generation, backend) && _refreshPending) {
+          _scheduleRefresh(generation, backend);
+        }
       }
     });
     _operations = task.then((_) {}, onError: (Object _, StackTrace __) {});
     return task;
+  }
+
+  void _scheduleRefresh(int generation, MapObexBackend backend) {
+    _refreshTimer?.cancel();
+    _refreshTimer = Timer(const Duration(milliseconds: 500), () {
+      if (_current(generation, backend) && !_operating && !state.syncing) {
+        unawaited(refresh());
+      }
+    });
   }
 
   void _check(int generation, MapObexBackend backend) {
@@ -283,6 +296,7 @@ class MessageNotifier extends Notifier<MessagesState> {
       return Future.value();
     }
     state = state.copyWith(syncing: true, clearError: true);
+    _refreshPending = false;
     return _queue((generation, backend) async {
       try {
         try {
