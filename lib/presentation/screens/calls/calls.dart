@@ -75,38 +75,38 @@ class _CallsPageState extends ConsumerState<CallsPage> {
                     Expanded(
                       child: switch (_section) {
                         _PhoneSection.recents => _RecentsView(
-                          items: phone.recents,
-                        ),
+                            items: phone.recents,
+                          ),
                         _PhoneSection.contacts => _ContactsView(
-                          contacts: phone.contacts,
-                          query: _query,
-                          onQueryChanged: (value) =>
-                              setState(() => _query = value),
-                        ),
+                            contacts: phone.contacts,
+                            query: _query,
+                            onQueryChanged: (value) =>
+                                setState(() => _query = value),
+                          ),
                         _PhoneSection.dial => _DialView(
-                          number: _number,
-                          contacts: phone.contacts,
-                          landscape: landscape,
-                          enabled: call.connected && !call.busy,
-                          onDigit: (digit) {
-                            if (_number.length < 32) {
-                              setState(() => _number += digit);
-                            }
-                          },
-                          onClear: () => setState(() => _number = ''),
-                          onSelectNumber: (number) =>
-                              setState(() => _number = number),
-                          onDelete: () {
-                            if (_number.isNotEmpty) {
-                              setState(
-                                () => _number = _number.substring(
-                                  0,
-                                  _number.length - 1,
-                                ),
-                              );
-                            }
-                          },
-                        ),
+                            number: _number,
+                            contacts: phone.contacts,
+                            landscape: landscape,
+                            enabled: call.connected && !call.busy,
+                            onDigit: (digit) {
+                              if (_number.length < 32) {
+                                setState(() => _number += digit);
+                              }
+                            },
+                            onClear: () => setState(() => _number = ''),
+                            onSelectNumber: (number) =>
+                                setState(() => _number = number),
+                            onDelete: () {
+                              if (_number.isNotEmpty) {
+                                setState(
+                                  () => _number = _number.substring(
+                                    0,
+                                    _number.length - 1,
+                                  ),
+                                );
+                              }
+                            },
+                          ),
                       },
                     ),
                   ],
@@ -172,11 +172,10 @@ class _PhoneStatus extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
-              color:
-                  (ready
-                          ? AGLDemoColors.greenColor
-                          : AGLDemoColors.periwinkleColor)
-                      .withValues(alpha: .12),
+              color: (ready
+                      ? AGLDemoColors.greenColor
+                      : AGLDemoColors.periwinkleColor)
+                  .withValues(alpha: .12),
               borderRadius: BorderRadius.circular(18),
             ),
             child: Row(
@@ -195,8 +194,8 @@ class _PhoneStatus extends StatelessWidget {
                   ready
                       ? 'Ready'
                       : phone.deviceName == null
-                      ? 'Disconnected'
-                      : 'Calls unavailable',
+                          ? 'Disconnected'
+                          : 'Calls unavailable',
                   style: TextStyle(
                     color: ready
                         ? AGLDemoColors.greenColor
@@ -220,51 +219,52 @@ class _SectionSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    height: 64,
-    decoration: BoxDecoration(
-      color: AGLDemoColors.backgroundInsetColor.withValues(alpha: .9),
-      borderRadius: BorderRadius.circular(28),
-    ),
-    padding: const EdgeInsets.all(6),
-    child: Row(
-      children: [
-        for (final section in _PhoneSection.values)
-          Expanded(
-            child: Semantics(
-              button: true,
-              selected: section == selected,
-              child: InkWell(
-                key: ValueKey('phone-tab-${section.name}'),
-                borderRadius: BorderRadius.circular(22),
-                onTap: () => onChanged(section),
-                child: AnimatedContainer(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 160),
-                  decoration: BoxDecoration(
-                    color: section == selected
-                        ? AGLDemoColors.buttonFillEnabledColor
-                        : Colors.transparent,
+        height: 64,
+        decoration: BoxDecoration(
+          color: AGLDemoColors.backgroundInsetColor.withValues(alpha: .9),
+          borderRadius: BorderRadius.circular(28),
+        ),
+        padding: const EdgeInsets.all(6),
+        child: Row(
+          children: [
+            for (final section in _PhoneSection.values)
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  selected: section == selected,
+                  child: InkWell(
+                    key: ValueKey('phone-tab-${section.name}'),
                     borderRadius: BorderRadius.circular(22),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    section.name[0].toUpperCase() + section.name.substring(1),
-                    style: TextStyle(
-                      color: section == selected
-                          ? Colors.white
-                          : AGLDemoColors.periwinkleColor,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600,
+                    onTap: () => onChanged(section),
+                    child: AnimatedContainer(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 160),
+                      decoration: BoxDecoration(
+                        color: section == selected
+                            ? AGLDemoColors.buttonFillEnabledColor
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(22),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(
+                        section.name[0].toUpperCase() +
+                            section.name.substring(1),
+                        style: TextStyle(
+                          color: section == selected
+                              ? Colors.white
+                              : AGLDemoColors.periwinkleColor,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
-      ],
-    ),
-  );
+          ],
+        ),
+      );
 }
 
 class _RecentsView extends ConsumerWidget {
@@ -465,8 +465,8 @@ class _ContactsViewState extends ConsumerState<_ContactsView> {
                       final previousLetter = index == 0
                           ? null
                           : filtered[index - 1].name.isEmpty
-                          ? '#'
-                          : filtered[index - 1].name[0].toUpperCase();
+                              ? '#'
+                              : filtered[index - 1].name[0].toUpperCase();
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -490,6 +490,10 @@ class _ContactsViewState extends ConsumerState<_ContactsView> {
                             primaryIcon: Icons.call_rounded,
                             onPrimary: () =>
                                 _callContact(context, ref, contact),
+                            onMessage: contact.numbers
+                                    .any((number) => number.trim().isNotEmpty)
+                                ? () => _messageContact(context, contact)
+                                : null,
                           ),
                         ],
                       );
@@ -499,6 +503,49 @@ class _ContactsViewState extends ConsumerState<_ContactsView> {
         ),
       ],
     );
+  }
+
+  Future<void> _messageContact(
+      BuildContext context, PhoneContact contact) async {
+    final phoneAddress = ref.read(phoneDataProvider).contactsAddress;
+    final numbers = contact.numbers
+        .where((number) => number.trim().isNotEmpty)
+        .toSet()
+        .toList();
+    final number = numbers.length == 1
+        ? numbers.single
+        : await showDialog<String>(
+            context: context,
+            builder: (context) => SimpleDialog(
+                  title: Text('Message ${contact.name}'),
+                  children: [
+                    for (final number in numbers)
+                      SimpleDialogOption(
+                          onPressed: () => Navigator.pop(context, number),
+                          child: Text(number))
+                  ],
+                ));
+    if (!mounted || !context.mounted || number == null) return;
+    final notifier = ref.read(messagesProvider.notifier);
+    notifier.connect();
+    if (phoneAddress == null ||
+        !notifier.composeMessage(
+            phoneAddress: phoneAddress, address: number, name: contact.name)) {
+      await showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+                title: const Text('Messages unavailable'),
+                content: Text(ref.read(messagesProvider).error ??
+                    'Connect your phone and allow Message Access, then try again.'),
+                actions: [
+                  TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('OK'))
+                ],
+              ));
+      return;
+    }
+    ref.read(appProvider.notifier).update(AppState.messages);
   }
 
   Future<void> _callContact(
@@ -754,8 +801,8 @@ class _DialView extends ConsumerWidget {
                 onPressed: !enabled || number.isEmpty
                     ? null
                     : () => ref
-                          .read(callStateProvider.notifier)
-                          .startCall(number, name: exactMatch?.contact.name),
+                        .read(callStateProvider.notifier)
+                        .startCall(number, name: exactMatch?.contact.name),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: AGLDemoColors.greenColor,
                   disabledBackgroundColor: AGLDemoColors.resolutionBlueColor,
@@ -851,13 +898,13 @@ List<_DialMatch> _matchingContactNumbers(
     final leftRank = leftNumber == query
         ? 0
         : leftNumber.startsWith(query)
-        ? 1
-        : 2;
+            ? 1
+            : 2;
     final rightRank = rightNumber == query
         ? 0
         : rightNumber.startsWith(query)
-        ? 1
-        : 2;
+            ? 1
+            : 2;
     return leftRank != rightRank
         ? leftRank.compareTo(rightRank)
         : left.contact.name.compareTo(right.contact.name);
@@ -873,6 +920,7 @@ class _PhoneRow extends StatelessWidget {
     required this.subtitle,
     required this.primaryIcon,
     required this.onPrimary,
+    this.onMessage,
     this.meta,
     this.statusIcon,
     this.statusColor,
@@ -886,88 +934,106 @@ class _PhoneRow extends StatelessWidget {
   final Color? statusColor;
   final IconData primaryIcon;
   final VoidCallback onPrimary;
+  final VoidCallback? onMessage;
 
   @override
   Widget build(BuildContext context) => Container(
-    height: 128,
-    padding: const EdgeInsets.symmetric(horizontal: 22),
-    decoration: BoxDecoration(
-      gradient: wifiGradient
-          ? const LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [Color(0xff2388e8), AGLDemoColors.buttonFillEnabledColor],
-            )
-          : const LinearGradient(
-              colors: [Colors.black, AGLDemoColors.gradientBackgroundDarkColor],
-            ),
-      borderRadius: BorderRadius.circular(24),
-    ),
-    child: Row(
-      children: [
-        leading,
-        const SizedBox(width: 18),
-        Expanded(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 5),
-              Row(
-                children: [
-                  if (statusIcon != null) ...[
-                    Icon(statusIcon, size: 17, color: statusColor),
-                    const SizedBox(width: 7),
+        height: 128,
+        padding: const EdgeInsets.symmetric(horizontal: 22),
+        decoration: BoxDecoration(
+          gradient: wifiGradient
+              ? const LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [
+                    Color(0xff2388e8),
+                    AGLDemoColors.buttonFillEnabledColor
                   ],
-                  Flexible(
-                    child: Text(
-                      subtitle,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: AGLDemoColors.periwinkleColor,
-                        fontSize: 15,
-                      ),
+                )
+              : const LinearGradient(
+                  colors: [
+                    Colors.black,
+                    AGLDemoColors.gradientBackgroundDarkColor
+                  ],
+                ),
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Row(
+          children: [
+            leading,
+            const SizedBox(width: 18),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
                     ),
+                  ),
+                  const SizedBox(height: 5),
+                  Row(
+                    children: [
+                      if (statusIcon != null) ...[
+                        Icon(statusIcon, size: 17, color: statusColor),
+                        const SizedBox(width: 7),
+                      ],
+                      Flexible(
+                        child: Text(
+                          subtitle,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AGLDemoColors.periwinkleColor,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
-            ],
-          ),
-        ),
-        if (meta != null) ...[
-          Text(
-            meta!,
-            style: const TextStyle(
-              color: AGLDemoColors.periwinkleColor,
-              fontSize: 14,
             ),
-          ),
-          const SizedBox(width: 16),
-        ],
-        SizedBox.square(
-          dimension: 64,
-          child: IconButton(
-            onPressed: onPrimary,
-            tooltip: 'Call',
-            icon: Icon(primaryIcon),
-            color: AGLDemoColors.greenColor,
-            iconSize: 30,
-            padding: EdgeInsets.zero,
-          ),
+            if (meta != null) ...[
+              Text(
+                meta!,
+                style: const TextStyle(
+                  color: AGLDemoColors.periwinkleColor,
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(width: 16),
+            ],
+            if (onMessage != null) ...[
+              SizedBox.square(
+                  dimension: 64,
+                  child: IconButton(
+                      tooltip: 'Message $title',
+                      onPressed: onMessage,
+                      icon: const Icon(Icons.message_outlined),
+                      color: AGLDemoColors.periwinkleColor,
+                      iconSize: 30)),
+              const SizedBox(width: 8),
+            ],
+            SizedBox.square(
+              dimension: 64,
+              child: IconButton(
+                onPressed: onPrimary,
+                tooltip: 'Call',
+                icon: Icon(primaryIcon),
+                color: AGLDemoColors.greenColor,
+                iconSize: 30,
+                padding: EdgeInsets.zero,
+              ),
+            ),
+          ],
         ),
-      ],
-    ),
-  );
+      );
 }
 
 class _ContactAvatar extends StatelessWidget {
@@ -975,20 +1041,21 @@ class _ContactAvatar extends StatelessWidget {
   final PhoneContact contact;
   @override
   Widget build(BuildContext context) => CircleAvatar(
-    radius: 34,
-    backgroundColor: AGLDemoColors.resolutionBlueColor,
-    backgroundImage: contact.photo == null ? null : MemoryImage(contact.photo!),
-    child: contact.photo == null
-        ? Text(
-            contact.initials,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-            ),
-          )
-        : null,
-  );
+        radius: 34,
+        backgroundColor: AGLDemoColors.resolutionBlueColor,
+        backgroundImage:
+            contact.photo == null ? null : MemoryImage(contact.photo!),
+        child: contact.photo == null
+            ? Text(
+                contact.initials,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                ),
+              )
+            : null,
+      );
 }
 
 class _InitialAvatar extends StatelessWidget {
@@ -996,17 +1063,17 @@ class _InitialAvatar extends StatelessWidget {
   final String name;
   @override
   Widget build(BuildContext context) => CircleAvatar(
-    radius: 34,
-    backgroundColor: AGLDemoColors.resolutionBlueColor,
-    child: Text(
-      name.isEmpty ? '?' : name[0].toUpperCase(),
-      style: const TextStyle(
-        color: Colors.white,
-        fontSize: 22,
-        fontWeight: FontWeight.w600,
-      ),
-    ),
-  );
+        radius: 34,
+        backgroundColor: AGLDemoColors.resolutionBlueColor,
+        child: Text(
+          name.isEmpty ? '?' : name[0].toUpperCase(),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 22,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      );
 }
 
 class _EmptyState extends StatelessWidget {
@@ -1020,31 +1087,31 @@ class _EmptyState extends StatelessWidget {
   final String subtitle;
   @override
   Widget build(BuildContext context) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, color: AGLDemoColors.jordyBlueColor, size: 64),
-        const SizedBox(height: 16),
-        Text(
-          title,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 24,
-            fontWeight: FontWeight.w600,
-          ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: AGLDemoColors.jordyBlueColor, size: 64),
+            const SizedBox(height: 16),
+            Text(
+              title,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 24,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AGLDemoColors.periwinkleColor,
+                fontSize: 16,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 8),
-        Text(
-          subtitle,
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: AGLDemoColors.periwinkleColor,
-            fontSize: 16,
-          ),
-        ),
-      ],
-    ),
-  );
+      );
 }
 
 class _InlineError extends StatelessWidget {
@@ -1053,29 +1120,29 @@ class _InlineError extends StatelessWidget {
   final VoidCallback onRetry;
   @override
   Widget build(BuildContext context) => Container(
-    constraints: const BoxConstraints(minHeight: 56),
-    padding: const EdgeInsets.only(left: 16),
-    decoration: BoxDecoration(
-      color: AGLDemoColors.redProgressStrokeColor.withValues(alpha: .14),
-      borderRadius: BorderRadius.circular(18),
-    ),
-    child: Row(
-      children: [
-        const Icon(
-          Icons.error_outline_rounded,
-          color: AGLDemoColors.redProgressStrokeColor,
+        constraints: const BoxConstraints(minHeight: 56),
+        padding: const EdgeInsets.only(left: 16),
+        decoration: BoxDecoration(
+          color: AGLDemoColors.redProgressStrokeColor.withValues(alpha: .14),
+          borderRadius: BorderRadius.circular(18),
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            message,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white),
-          ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.error_outline_rounded,
+              color: AGLDemoColors.redProgressStrokeColor,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
+            TextButton(onPressed: onRetry, child: const Text('Retry')),
+          ],
         ),
-        TextButton(onPressed: onRetry, child: const Text('Retry')),
-      ],
-    ),
-  );
+      );
 }

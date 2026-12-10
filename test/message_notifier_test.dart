@@ -22,6 +22,8 @@ class FakeBluetooth extends BluetoothNotifier {
 class FakeMap implements MapObexBackend {
   final controller = StreamController<BlueZObexEvent>.broadcast();
   Future<void>? openGate;
+  Future<void>? listGate;
+  final filtersSeen = <Map<String, Object?>>[];
   final inbox = <BlueZObexMessageProps>[];
   final sent = <BlueZObexMessageProps>[];
   final readPaths = <String>[];
@@ -61,6 +63,8 @@ class FakeMap implements MapObexBackend {
   @override
   Future<List<BlueZObexMessageProps>> listMessages(String folder,
       {Map<String, Object?> filters = const {}}) async {
+    filtersSeen.add(filters);
+    await listGate;
     final offset = filters['Offset'] as int? ?? 0;
     offsets.add(offset);
     return (folder == 'inbox' ? inbox : sent)
@@ -142,6 +146,67 @@ class FakeMap implements MapObexBackend {
 }
 
 void main() {
+  test(
+      'filters to three months even when the phone ignores date filters and blocks sending during sync',
+      () async {
+    final gate = Completer<void>();
+    final backend = FakeMap()..listGate = gate.future;
+    final now = DateTime.now();
+    for (final entry in {
+      'recent': now.subtract(const Duration(days: 1)),
+      'old': now.subtract(const Duration(days: 120)),
+      'future': now.add(const Duration(days: 1))
+    }.entries) {
+      backend.inbox.add(BlueZObexMessageProps(
+          objectPath: '/inbox/${entry.key}',
+          folder: 'inbox',
+          senderAddress: '+60123',
+          timestamp: entry.value.toIso8601String()));
+    }
+    final container = ProviderContainer(overrides: [
+      bluetoothProvider.overrideWith(FakeBluetooth.new),
+      mapObexBackendFactoryProvider.overrideWithValue(() => backend),
+      messageStoreProvider.overrideWithValue(null),
+    ]);
+    addTearDown(container.dispose);
+    container.read(messagesProvider);
+    (container.read(bluetoothProvider.notifier) as FakeBluetooth)
+        .publish(BluetoothState(devices: [
+      BlueZDevice.internal(
+          Object(),
+          const BlueZDeviceProps(
+              objectPath: '/device',
+              address: 'AA:BB',
+              connected: true,
+              paired: true,
+              uuids: [bluetoothMapMessageAccessServerUuid]))
+    ]));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(container.read(messagesProvider).syncing, isTrue);
+    expect(
+        await container
+            .read(messagesProvider.notifier)
+            .sendReply(recipientAddress: '+60123', body: 'Keep my draft'),
+        isFalse);
+    expect(container.read(messagesProvider).error, contains('still loading'));
+    expect(backend.pushed, isNull);
+    gate.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 40));
+    expect(
+        backend.filtersSeen.every((f) =>
+            RegExp(r'^\d{8}T\d{6}$').hasMatch(f['PeriodBegin'] as String) &&
+            f.containsKey('PeriodEnd')),
+        isTrue);
+    expect(backend.downloads, ['/inbox/recent']);
+    expect(
+        container.read(messagesProvider).threads.single.messages, hasLength(1));
+    expect(
+        await container
+            .read(messagesProvider.notifier)
+            .sendReply(recipientAddress: '+60123', body: 'Now send'),
+        isTrue);
+  });
+
   test('connects, groups, fetches, marks read, sends and deletes', () async {
     final backend = FakeMap();
     backend.inbox.add(const BlueZObexMessageProps(
@@ -332,6 +397,7 @@ void main() {
           objectPath: '/message$index',
           folder: 'inbox',
           senderAddress: '+60123',
+          timestamp: DateTime.now().toIso8601String(),
           subject: 'Message $index'));
     }
     final container = ProviderContainer(overrides: [

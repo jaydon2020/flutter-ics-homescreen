@@ -36,11 +36,16 @@ class MessageStore {
     if (value['version'] != 1 || value['address'] != address.toUpperCase()) {
       throw const FormatException('Message cache does not match the phone');
     }
-    return (value['messages'] as List)
+    final stored = (value['messages'] as List)
         .map((item) =>
             MessageItem.fromJson(Map<String, dynamic>.from(item as Map)))
-        .where((item) => !item.isLocal)
         .toList();
+    final now = DateTime.now();
+    final recent = stored
+        .where((item) => !item.isLocal && messageInHistory(item, now))
+        .toList();
+    if (recent.length != stored.length) await save(address, recent);
+    return recent;
   }
 
   Future<void> _queue(Future<void> Function() operation) {
@@ -50,11 +55,12 @@ class MessageStore {
   }
 
   Future<void> save(String address, List<MessageItem> messages) {
+    final now = DateTime.now();
     final source = jsonEncode({
       'version': 1,
       'address': address.toUpperCase(),
       'messages': messages
-          .where((item) => !item.isLocal)
+          .where((item) => !item.isLocal && messageInHistory(item, now))
           .map((item) => item.toJson())
           .toList()
     });

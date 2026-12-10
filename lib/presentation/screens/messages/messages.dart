@@ -30,6 +30,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
   @override
   void initState() {
     super.initState();
+    _keyboardOpen = ref.read(messagesProvider).composeThread != null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) ref.read(messagesProvider.notifier).connect();
     });
@@ -71,12 +72,23 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
       setState(() => _keyboardOpen = false);
       return;
     }
+    final unavailable = ref.read(messagesProvider).sendUnavailableReason;
+    if (unavailable != null) {
+      await _showSendError(unavailable);
+      return;
+    }
     final sent = await ref.read(messagesProvider.notifier).sendReply(
           recipientAddress: thread.address,
           body: body,
-          messageType: thread.latest.props.type,
+          messageType:
+              thread.messages.isEmpty ? 'SMS_GSM' : thread.latest.props.type,
         );
     if (!mounted) return;
+    if (!sent) {
+      await _showSendError(ref.read(messagesProvider).error ??
+          'The phone did not confirm sending. Check your phone before retrying.');
+      return;
+    }
     if (sent &&
         ref.read(messagesProvider).deviceAddress == deviceAddress &&
         ref.read(messagesProvider).selectedThreadId == thread.id &&
@@ -87,6 +99,18 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
       });
     }
   }
+
+  Future<void> _showSendError(String message) => showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+            title: const Text('Message not sent'),
+            content: Text(message),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('OK'))
+            ],
+          ));
 
   @override
   Widget build(BuildContext context) {
@@ -129,6 +153,11 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                 icon: const Icon(Icons.refresh,
                     color: AGLDemoColors.periwinkleColor, size: 34)),
           ]),
+          const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('Showing messages from the last 3 months.',
+                  style: TextStyle(
+                      color: AGLDemoColors.periwinkleColor, fontSize: 18))),
           if (state.threads.isNotEmpty &&
               state.status != MessagesConnectionStatus.connected)
             const Padding(
@@ -451,8 +480,6 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
               tooltip: 'Send reply',
               onPressed: _draft.trim().isEmpty ||
                       state.sending ||
-                      state.syncing ||
-                      state.status != MessagesConnectionStatus.connected ||
                       thread.address.isEmpty
                   ? null
                   : _send,

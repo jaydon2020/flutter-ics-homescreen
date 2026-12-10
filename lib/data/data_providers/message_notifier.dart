@@ -14,6 +14,13 @@ import 'package:flutter_ics_homescreen/data/services/message_store.dart';
 final messageStoreProvider =
     Provider<MessageStore?>((ref) => MessageStore.forCurrentUser());
 
+String _mapDate(DateTime date) => date
+    .toIso8601String()
+    .split('.')
+    .first
+    .replaceAll('-', '')
+    .replaceAll(':', '');
+
 class MessageNotifier extends Notifier<MessagesState> {
   MapObexBackend? _backend;
   Directory? _temp;
@@ -243,22 +250,28 @@ class MessageNotifier extends Notifier<MessagesState> {
     }
   }
 
-  Future<List<BlueZObexMessageProps>> _listAll(
-      MapObexBackend backend, String folder, int generation) async {
+  Future<List<BlueZObexMessageProps>> _listAll(MapObexBackend backend,
+      String folder, int generation, DateTime now) async {
     const pageSize = 200;
     final messages = <String, BlueZObexMessageProps>{};
+    final seen = <String>{};
     for (var offset = 0; offset < 65536; offset += pageSize) {
       _check(generation, backend);
       final page = await backend.listMessages(folder, filters: {
         'Offset': offset,
-        'MaxCount': pageSize
+        'MaxCount': pageSize,
+        'PeriodBegin': _mapDate(messageHistoryStart(now)),
+        'PeriodEnd': _mapDate(now),
       }).timeout(const Duration(seconds: 30));
-      final previousLength = messages.length;
+      final previousLength = seen.length;
       for (final props in page) {
-        messages[props.objectPath] = props;
+        seen.add(props.objectPath);
+        if (messageInHistory(MessageItem(props: props), now)) {
+          messages[props.objectPath] = props;
+        }
       }
       if (page.length < pageSize) return messages.values.toList();
-      if (messages.length == previousLength) {
+      if (seen.length == previousLength) {
         throw StateError('Phone ignored message pagination');
       }
     }
@@ -269,16 +282,17 @@ class MessageNotifier extends Notifier<MessagesState> {
     if (state.syncing || state.status != MessagesConnectionStatus.connected) {
       return Future.value();
     }
+    state = state.copyWith(syncing: true, clearError: true);
     return _queue((generation, backend) async {
-      state = state.copyWith(syncing: true, clearError: true);
       try {
         try {
           await backend.updateInbox().timeout(const Duration(seconds: 10));
         } catch (_) {/* Optional MAP operation. */}
         _check(generation, backend);
         await backend.setFolder('/telecom/msg');
-        final inbox = await _listAll(backend, 'inbox', generation);
-        final sent = await _listAll(backend, 'sent', generation);
+        final now = DateTime.now();
+        final inbox = await _listAll(backend, 'inbox', generation, now);
+        final sent = await _listAll(backend, 'sent', generation, now);
         _check(generation, backend);
         final old = {for (final item in _items) item.cacheKey: item};
         final items = [
@@ -379,6 +393,36 @@ class MessageNotifier extends Notifier<MessagesState> {
   }
 
   void clearSelection() => state = state.copyWith(clearSelection: true);
+
+  bool composeMessage(
+      {required String phoneAddress,
+      required String address,
+      required String name}) {
+    if (phoneAddress != state.deviceAddress ||
+        state.status != MessagesConnectionStatus.connected ||
+        address.trim().isEmpty) {
+      state = state.copyWith(
+          error:
+              'Connect Message Access for the contact’s phone before writing a message.');
+      return false;
+    }
+    final digits = address.replaceAll(RegExp(r'[^0-9]'), '');
+    final existing = state.threads
+        .where((thread) =>
+            digits.isNotEmpty &&
+            thread.address.replaceAll(RegExp(r'[^0-9]'), '') == digits)
+        .firstOrNull;
+    final thread = existing ??
+        MessageThread(
+            id: address,
+            address: address,
+            name: name.isEmpty ? address : name,
+            messages: const []);
+    state = state.copyWith(
+        selectedThreadId: thread.id, composeThread: thread, clearError: true);
+    return true;
+  }
+
   void clearError() => state = state.copyWith(clearError: true);
   void setFolder(MessageFolder folder) =>
       state = state.copyWith(folder: folder);
@@ -542,7 +586,12 @@ class MessageNotifier extends Notifier<MessagesState> {
       {required String recipientAddress,
       required String body,
       String? messageType}) async {
-    if (state.sending || body.trim().isEmpty) return false;
+    final unavailable = state.sendUnavailableReason;
+    if (unavailable != null) {
+      state = state.copyWith(error: unavailable);
+      return false;
+    }
+    if (body.trim().isEmpty) return false;
     if (_backend == null ||
         state.status != MessagesConnectionStatus.connected) {
       state = state.copyWith(

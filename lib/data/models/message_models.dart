@@ -6,6 +6,16 @@ enum MessagesConnectionStatus { disconnected, connecting, connected, error }
 
 enum MessageFolder { inbox, sent, all }
 
+DateTime messageHistoryStart(DateTime now) {
+  final month = DateTime(now.year, now.month - 3);
+  final lastDay = DateTime(month.year, month.month + 1, 0).day;
+  return DateTime(
+      month.year, month.month, now.day > lastDay ? lastDay : now.day);
+}
+
+bool messageInHistory(MessageItem item, DateTime now) =>
+    !item.time.isBefore(messageHistoryStart(now)) && !item.time.isAfter(now);
+
 class MessageItem {
   const MessageItem({required this.props, this.body});
   final BlueZObexMessageProps props;
@@ -109,6 +119,7 @@ class MessagesState {
       this.folder = MessageFolder.all,
       this.threads = const [],
       this.selectedThreadId,
+      this.composeThread,
       this.sending = false});
   final MessagesConnectionStatus status;
   final String? deviceAddress;
@@ -121,12 +132,28 @@ class MessagesState {
   final MessageFolder folder;
   final List<MessageThread> threads;
   final String? selectedThreadId;
+  final MessageThread? composeThread;
   final bool sending;
+
+  String? get sendUnavailableReason {
+    if (loading || status == MessagesConnectionStatus.connecting) {
+      return 'Message Access is still connecting. Wait for it to finish, then send your reply.';
+    }
+    if (status != MessagesConnectionStatus.connected) {
+      return 'Connect your phone and allow Message Access before sending a reply.';
+    }
+    if (syncing) {
+      return 'Messages are still loading. Wait for the download to finish, then send your reply. Your draft has been kept.';
+    }
+    if (sending) return 'Another message is being sent. Please wait.';
+    return null;
+  }
+
   MessageThread? get selectedThread {
     for (final thread in threads) {
       if (thread.id == selectedThreadId) return thread;
     }
-    return null;
+    return composeThread?.id == selectedThreadId ? composeThread : null;
   }
 
   MessagesState copyWith(
@@ -142,6 +169,7 @@ class MessagesState {
           MessageFolder? folder,
           List<MessageThread>? threads,
           String? selectedThreadId,
+          MessageThread? composeThread,
           bool clearSelection = false,
           bool? sending}) =>
       MessagesState(
@@ -157,5 +185,7 @@ class MessagesState {
           threads: threads ?? this.threads,
           selectedThreadId:
               clearSelection ? null : selectedThreadId ?? this.selectedThreadId,
+          composeThread:
+              clearSelection ? null : composeThread ?? this.composeThread,
           sending: sending ?? this.sending);
 }

@@ -13,6 +13,7 @@ void main() async {
   container.read(mpdClientProvider).connect();
   container.read(bluetoothProvider.notifier).connect();
   container.read(phoneDataProvider.notifier).connect();
+  container.read(messagesProvider.notifier).connect();
   container.read(callStateProvider.notifier).connect();
 
   // Pass the container to ProviderScope and then run the app.
