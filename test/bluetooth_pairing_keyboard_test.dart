@@ -24,6 +24,18 @@ class _PairingNotifier extends BluetoothNotifier {
 }
 
 void main() {
+  test('pairing input validation rejects invalid native responses', () {
+    for (final value in ['', 'abc', '-1', '1000000', '12x']) {
+      expect(
+          pairingInputError(AgentRequestType.requestPasskey, value), isNotNull);
+    }
+    for (final value in ['0', '000000', '999999']) {
+      expect(pairingInputError(AgentRequestType.requestPasskey, value), isNull);
+    }
+    expect(pairingInputError(AgentRequestType.requestPinCode, '1' * 17),
+        isNotNull);
+    expect(pairingInputError(AgentRequestType.requestConfirmation, ''), isNull);
+  });
   testWidgets('shared text keyboard still accepts letters for contact search',
       (tester) async {
     tester.view.physicalSize = const Size(1080, 1920);
@@ -81,6 +93,15 @@ void main() {
           ]))));
       await tester.runAsync(() => GoogleFonts.pendingFonts());
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(notifier.response, isNull);
+      expect(find.text('Pairing Request'), findsOneWidget);
+      expect(
+          find.textContaining(type == AgentRequestType.requestPinCode
+              ? 'Enter a numeric PIN'
+              : 'Enter the passkey shown'),
+          findsOneWidget);
       final keyboard = find.byKey(const ValueKey('agl-numeric-keyboard'));
       expect(keyboard, findsOneWidget);
       // The last row must receive taps even over the underlying navigation.

@@ -9,6 +9,19 @@ import 'package:flutter_ics_homescreen/export.dart';
 
 enum BluetoothOperation { connecting, disconnecting, removing }
 
+String? pairingInputError(AgentRequestType type, String input) {
+  if (type == AgentRequestType.requestPinCode) {
+    if (!RegExp(r'^[0-9]{1,16}$').hasMatch(input)) {
+      return 'Enter a numeric PIN of 1–16 digits.';
+    }
+  } else if (type == AgentRequestType.requestPasskey) {
+    if (!RegExp(r'^[0-9]{1,6}$').hasMatch(input)) {
+      return 'Enter the passkey shown on your device (up to 6 digits).';
+    }
+  }
+  return null;
+}
+
 const maxPairedBluetoothDevices = 10;
 const bluetoothA2dpSourceUuid = '0000110a-0000-1000-8000-00805f9b34fb';
 const bluetoothAvrcpUuid = '0000110e-0000-1000-8000-00805f9b34fb';
@@ -721,6 +734,11 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
   }) async {
     final request = state.pairingRequest;
     if (request == null) return;
+    if (accepted &&
+        pairingInputError(request.requestType, response ?? '') != null) {
+      _reportError('Invalid pairing input');
+      return;
+    }
 
     final device = _deviceForPath(request.devicePath);
     debugPrint(

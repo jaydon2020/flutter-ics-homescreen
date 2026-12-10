@@ -28,6 +28,7 @@ class _BluetoothPairingRequestState
   final TextEditingController _controller = TextEditingController();
   final FocusNode _inputFocus = FocusNode();
   bool _keyboardVisible = true;
+  String? _inputError;
 
   @override
   void initState() {
@@ -39,6 +40,7 @@ class _BluetoothPairingRequestState
             next?.requestType == AgentRequestType.requestPasskey;
         if (next != previous && isInput) {
           _controller.clear();
+          _inputError = null;
           _keyboardVisible = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted && ref.read(bluetoothProvider).pairingRequest == next) {
@@ -113,6 +115,12 @@ class _BluetoothPairingRequestState
                     else if (code != null)
                       _PairingCodeCard(code: code),
 
+                    if (_inputError != null) ...[
+                      const SizedBox(height: 12),
+                      Text(_inputError!,
+                          style: const TextStyle(
+                              color: Colors.orangeAccent, fontSize: 22)),
+                    ],
                     if (isInput || code != null) const SizedBox(height: 20),
 
                     // ── Instruction text (secondary, below code) ──
@@ -137,10 +145,21 @@ class _BluetoothPairingRequestState
                 cancelLabel: 'Cancel',
                 onCancel: () => notifier.respondToPairing(accepted: false),
                 confirmLabel: 'Confirm',
-                onConfirm: () => notifier.respondToPairing(
-                  accepted: true,
-                  response: isInput ? _controller.text : null,
-                ),
+                onConfirm: () {
+                  final error =
+                      pairingInputError(request.requestType, _controller.text);
+                  if (error != null) {
+                    setState(() {
+                      _inputError = error;
+                      _keyboardVisible = true;
+                    });
+                    _inputFocus.requestFocus();
+                    return;
+                  }
+                  notifier.respondToPairing(
+                      accepted: true,
+                      response: isInput ? _controller.text : null);
+                },
               ),
             )),
             if (isInput && _keyboardVisible)
@@ -148,6 +167,9 @@ class _BluetoothPairingRequestState
                   child: AglTextKeyboard(
                 controller: _controller,
                 type: VirtualKeyboardType.Numeric,
+                onChanged: (_) {
+                  if (_inputError != null) setState(() => _inputError = null);
+                },
                 maxLength:
                     request.requestType == AgentRequestType.requestPasskey
                         ? 6
