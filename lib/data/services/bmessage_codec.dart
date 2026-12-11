@@ -120,11 +120,22 @@ class BMessageCodec {
     return body;
   }
 
+  static const int maxRecipientAddressLength = 64;
+
+  static String sanitizeRecipientAddress(String recipientAddress) {
+    final safe =
+        recipientAddress.replaceAll(RegExp(r'[\x00-\x1F\x7F]'), '').trim();
+    if (safe.isEmpty || safe.length > maxRecipientAddressLength) {
+      throw const FormatException('Invalid recipient address');
+    }
+    return safe;
+  }
+
   static String build(
       {required String recipientAddress,
       required String body,
       String type = 'SMS_GSM'}) {
-    final safeAddress = recipientAddress.replaceAll(RegExp(r'[\r\n]'), '');
+    final safeAddress = sanitizeRecipientAddress(recipientAddress);
     final safeType =
         RegExp(r'^SMS_(GSM|CDMA)$').hasMatch(type) ? type : 'SMS_GSM';
     final normalized = body

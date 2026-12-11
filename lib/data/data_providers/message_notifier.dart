@@ -629,7 +629,11 @@ class MessageNotifier extends Notifier<MessagesState> {
           error: 'Message not sent. Connect your phone and try again.');
       return false;
     }
-    if (recipientAddress.trim().isEmpty) {
+    final String sanitizedRecipient;
+    try {
+      sanitizedRecipient =
+          BMessageCodec.sanitizeRecipientAddress(recipientAddress);
+    } on FormatException {
       state = state.copyWith(
           error: 'Message not sent. This conversation has no reply address.');
       return false;
@@ -642,7 +646,7 @@ class MessageNotifier extends Notifier<MessagesState> {
           File('${_transferDirectory!.path}/reply-${_nextTransferId++}.bmsg');
       try {
         await file.writeAsString(BMessageCodec.build(
-            recipientAddress: recipientAddress,
+            recipientAddress: sanitizedRecipient,
             body: body,
             type: messageType ?? 'SMS_GSM'));
         _check(generation, backend);

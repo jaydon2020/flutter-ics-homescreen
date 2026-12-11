@@ -51,4 +51,21 @@ void main() {
         'BEGIN:BMSG\nBEGIN:BBODY\nCHARSET:UTF-8\nLENGTH:12\nHi there\nAgain\nEND:BBODY\nEND:BMSG';
     expect(BMessageCodec.parse(payload).body, 'Hi there\nAgain');
   });
+
+  test('strips control characters and rejects empty or overlong recipients',
+      () {
+    final sanitized = BMessageCodec.build(
+      recipientAddress: ' +601234\r\n\x00 ',
+      body: 'Hi',
+    );
+    expect(sanitized, contains('TEL:+601234\r\n'));
+    expect(
+      () => BMessageCodec.build(recipientAddress: '\r\n\x00 ', body: 'Hi'),
+      throwsFormatException,
+    );
+    expect(
+      () => BMessageCodec.build(recipientAddress: '1' * 65, body: 'Hi'),
+      throwsFormatException,
+    );
+  });
 }
