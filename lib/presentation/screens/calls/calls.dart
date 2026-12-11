@@ -295,10 +295,16 @@ class _RecentsView extends ConsumerWidget {
           itemBuilder: (context, index) {
             final item = items[index];
             final missed = item.type == RecentCallType.missed;
-            final icon = switch (item.type) {
-              RecentCallType.outgoing => Icons.call_made_rounded,
-              RecentCallType.missed => Icons.call_missed_rounded,
-              _ => Icons.call_received_rounded,
+            final (icon, statusLabel) = switch (item.type) {
+              RecentCallType.outgoing => (
+                  Icons.call_made_rounded,
+                  'Outgoing call'
+                ),
+              RecentCallType.missed => (
+                  Icons.call_missed_rounded,
+                  'Missed call'
+                ),
+              _ => (Icons.call_received_rounded, 'Incoming call'),
             };
             return _PhoneRow(
               leading: _InitialAvatar(name: item.name),
@@ -306,6 +312,7 @@ class _RecentsView extends ConsumerWidget {
               subtitle: item.number,
               meta: DateFormat('MMM d  •  h:mm a').format(item.timestamp),
               statusIcon: icon,
+              statusLabel: statusLabel,
               statusColor: missed
                   ? AGLDemoColors.redProgressStrokeColor
                   : AGLDemoColors.jordyBlueColor,
@@ -521,6 +528,10 @@ class _ContactsViewState extends ConsumerState<_ContactsView> {
                   children: [
                     for (final number in numbers)
                       SimpleDialogOption(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 24,
+                            vertical: 18,
+                          ),
                           onPressed: () => Navigator.pop(context, number),
                           child: Text(number))
                   ],
@@ -811,7 +822,14 @@ class _DialView extends ConsumerWidget {
                   foregroundColor: AGLDemoColors.backgroundInsetColor,
                   shape: const CircleBorder(),
                 ),
-                child: const Icon(Icons.call_rounded, size: 42),
+                child: const Tooltip(
+                  message: 'Call',
+                  child: Icon(
+                    Icons.call_rounded,
+                    size: 42,
+                    semanticLabel: 'Call',
+                  ),
+                ),
               ),
             ),
           ),
@@ -925,6 +943,7 @@ class _PhoneRow extends StatelessWidget {
     this.onMessage,
     this.meta,
     this.statusIcon,
+    this.statusLabel,
     this.statusColor,
   });
   final Widget leading;
@@ -933,6 +952,7 @@ class _PhoneRow extends StatelessWidget {
   final String subtitle;
   final String? meta;
   final IconData? statusIcon;
+  final String? statusLabel;
   final Color? statusColor;
   final IconData primaryIcon;
   final VoidCallback onPrimary;
@@ -983,7 +1003,12 @@ class _PhoneRow extends StatelessWidget {
                   Row(
                     children: [
                       if (statusIcon != null) ...[
-                        Icon(statusIcon, size: 17, color: statusColor),
+                        Icon(
+                          statusIcon,
+                          size: 17,
+                          color: statusColor,
+                          semanticLabel: statusLabel,
+                        ),
                         const SizedBox(width: 7),
                       ],
                       Flexible(
