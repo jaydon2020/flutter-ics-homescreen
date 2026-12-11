@@ -20,6 +20,7 @@ class CallStateNotifier extends Notifier<CallState> {
   Timer? _durationTimer;
   Timer? _reconnectTimer;
   DateTime? _activeSince;
+  final Map<String, DateTime> _callStartTimes = {};
   int _savedMicrophoneVolume = 8;
   int _savedSpeakerVolume = 8;
   int _generation = 0;
@@ -84,6 +85,7 @@ class CallStateNotifier extends Notifier<CallState> {
     _commandInFlight = false;
     _pendingDialName = null;
     _pendingDialNumber = null;
+    _callStartTimes.clear();
     _requestedAddress = address;
     state = const CallState.initial().copyWith(
       deviceAddress: address,
@@ -160,6 +162,7 @@ class CallStateNotifier extends Notifier<CallState> {
     _commandInFlight = false;
     _pendingDialName = null;
     _pendingDialNumber = null;
+    _callStartTimes.clear();
     _requestedAddress = null;
     state = const CallState.initial();
     final task = _lifecycle.then((_) => _disposeBackend());
@@ -223,19 +226,22 @@ class CallStateNotifier extends Notifier<CallState> {
       _pendingDialName = null;
       _pendingDialNumber = null;
     }
-    final primaryChanged = primary?.id != state.activeCallId;
-    if (primaryChanged) {
-      _durationTimer?.cancel();
-      _activeSince = null;
+    final activeIds = calls.map((call) => call.id).toSet();
+    _callStartTimes.removeWhere((id, _) => !activeIds.contains(id));
+    for (final call in calls) {
+      if (call.state == PipeWireCallState.active) {
+        _callStartTimes.putIfAbsent(call.id, DateTime.now);
+      }
     }
-    if (nextStatus == CallStatus.active &&
-        (primaryChanged || state.status != CallStatus.active)) {
-      _activeSince ??= DateTime.now();
-      _startDurationTimer();
-    } else if (nextStatus != CallStatus.active &&
-        nextStatus != CallStatus.held) {
+    _activeSince = primary == null ? null : _callStartTimes[primary.id];
+    if (_activeSince != null &&
+        (nextStatus == CallStatus.active || nextStatus == CallStatus.held)) {
+      if (_durationTimer == null || !_durationTimer!.isActive) {
+        _startDurationTimer();
+      }
+    } else {
       _durationTimer?.cancel();
-      if (primary == null) _activeSince = null;
+      _durationTimer = null;
     }
     final transport = snapshot.transportState;
     final activateAudio =
@@ -262,13 +268,14 @@ class CallStateNotifier extends Notifier<CallState> {
       name: primary == null ? '' : _displayName(primary),
       number: primary?.number ?? '',
       photo: primary == null ? null : _contactForNumber(primary.number)?.photo,
-      duration: primary == null || primaryChanged
+      duration: _activeSince == null
           ? Duration.zero
-          : state.duration,
+          : DateTime.now().difference(_activeSince!),
       isHeld: nextStatus == CallStatus.held,
       connected: connected,
       busy: _commandInFlight,
       isMuted: snapshot.microphoneVolume == 0,
+      isSpeaker: (snapshot.speakerVolume ?? 0) > 0,
       gatewayAddress: snapshot.gatewayAddress,
       activeCallId: primary?.id,
       speakerVolume: snapshot.speakerVolume,
