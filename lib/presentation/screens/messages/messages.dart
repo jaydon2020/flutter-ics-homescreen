@@ -50,12 +50,68 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
     }
   }
 
+  void _syncConversation(MessagesState state) {
+    final thread = state.selectedThread;
+    if (thread == null) {
+      _scrollThread = null;
+      _latestMessage = null;
+      _renderedMessages = null;
+      _hadKeyboard = _keyboardOpen;
+      if (_unseenMessages && mounted) {
+        setState(() => _unseenMessages = false);
+      } else {
+        _unseenMessages = false;
+      }
+      return;
+    }
+    final identity = '${state.deviceAddress}/${thread.id}';
+    final latest = thread.messages.isEmpty ? null : thread.latest.cacheKey;
+    final changedThread = identity != _scrollThread;
+    final arrived = latest != _latestMessage;
+    final openedKeyboard = _keyboardOpen && (changedThread || !_hadKeyboard);
+    if (changedThread ||
+        arrived ||
+        !identical(_renderedMessages, thread.messages) ||
+        _hadKeyboard != _keyboardOpen) {
+      final follow = changedThread || _atLatest;
+      final nextUnseen =
+          changedThread ? false : _unseenMessages || (!follow && arrived);
+      if (follow) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _showLatest());
+      }
+      _scrollThread = identity;
+      _latestMessage = latest;
+      _renderedMessages = thread.messages;
+      _hadKeyboard = _keyboardOpen;
+      if (nextUnseen != _unseenMessages && mounted) {
+        setState(() => _unseenMessages = nextUnseen);
+      } else {
+        _unseenMessages = nextUnseen;
+      }
+    }
+    if (openedKeyboard) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final keyboardContext = _replyKeyboard.currentContext;
+        if (mounted && keyboardContext != null) {
+          Scrollable.ensureVisible(keyboardContext, alignment: 1);
+        }
+      });
+    }
+  }
+
+  void _setKeyboardOpen(bool open) {
+    setState(() => _keyboardOpen = open);
+    _syncConversation(ref.read(messagesProvider));
+  }
+
   @override
   void initState() {
     super.initState();
     _keyboardOpen = ref.read(messagesProvider).composeThread != null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(messagesProvider.notifier).connect();
+      if (!mounted) return;
+      _syncConversation(ref.read(messagesProvider));
+      ref.read(messagesProvider.notifier).connect();
     });
   }
 
@@ -114,14 +170,14 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(messagesProvider);
-    ref.listen(messagesProvider.select((value) => value.deviceAddress),
-        (previous, next) {
-      if (previous != next) {
+    ref.listen<MessagesState>(messagesProvider, (previous, next) {
+      if (previous?.deviceAddress != next.deviceAddress) {
         setState(() {
           _draft.clear();
           _keyboardOpen = false;
         });
       }
+      _syncConversation(next);
     });
     final thread = state.selectedThread;
     return Column(children: [
@@ -392,33 +448,6 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
 
   Widget _conversation(MessagesState state, MessageThread thread) {
     final identity = '${state.deviceAddress}/${thread.id}';
-    final latest = thread.messages.isEmpty ? null : thread.latest.cacheKey;
-    final changedThread = identity != _scrollThread;
-    final arrived = latest != _latestMessage;
-    final openedKeyboard = _keyboardOpen && (changedThread || !_hadKeyboard);
-    if (changedThread ||
-        arrived ||
-        !identical(_renderedMessages, thread.messages) ||
-        _hadKeyboard != _keyboardOpen) {
-      final follow = changedThread || _atLatest;
-      _unseenMessages =
-          changedThread ? false : _unseenMessages || (!follow && arrived);
-      if (follow) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => _showLatest());
-      }
-      _scrollThread = identity;
-      _latestMessage = latest;
-      _renderedMessages = thread.messages;
-      _hadKeyboard = _keyboardOpen;
-    }
-    if (openedKeyboard) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        final keyboardContext = _replyKeyboard.currentContext;
-        if (mounted && keyboardContext != null) {
-          Scrollable.ensureVisible(keyboardContext, alignment: 1);
-        }
-      });
-    }
     return Column(children: [
       Row(children: [
         Expanded(
@@ -522,7 +551,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
           child: InkWell(
               onTap: thread.address.isEmpty
                   ? null
-                  : () => setState(() => _keyboardOpen = true),
+                  : () => _setKeyboardOpen(true),
               child: Container(
                   padding: const EdgeInsets.all(18),
                   constraints: const BoxConstraints(minHeight: 70),
@@ -581,7 +610,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                 const Spacer(),
                 IconButton(
                     tooltip: 'Hide reply keyboard',
-                    onPressed: () => setState(() => _keyboardOpen = false),
+                    onPressed: () => _setKeyboardOpen(false),
                     icon: const Icon(Icons.keyboard_hide, color: Colors.white)),
               ]),
               AglTextKeyboard(
