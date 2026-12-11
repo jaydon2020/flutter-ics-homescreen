@@ -54,7 +54,6 @@ class PhoneKeypad extends StatelessWidget {
                 : letters.isEmpty
                 ? null
                 : letters,
-            excludeSemantics: true,
             child: LayoutBuilder(
               builder: (context, constraints) => Center(
                 child: SizedBox(
@@ -82,34 +81,36 @@ class PhoneKeypad extends StatelessWidget {
                       ),
                       onTap: () => onKeyPressed(digit),
                       onLongPress: digit == '0' ? onZeroLongPress : null,
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              digit,
-                              style: const TextStyle(
-                                fontSize: 30,
-                                height: 1,
-                                fontWeight: FontWeight.w500,
-                                color: Colors.white,
-                              ),
-                            ),
-                            if (letters.isNotEmpty) ...[
-                              const SizedBox(height: 4),
+                      child: ExcludeSemantics(
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
                               Text(
-                                letters,
-                                style: TextStyle(
-                                  fontSize: 10,
+                                digit,
+                                style: const TextStyle(
+                                  fontSize: 30,
                                   height: 1,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 1.6,
-                                  color: AGLDemoColors.periwinkleColor
-                                      .withValues(alpha: 0.78),
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.white,
                                 ),
                               ),
+                              if (letters.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Text(
+                                  letters,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    height: 1,
+                                    fontWeight: FontWeight.w600,
+                                    letterSpacing: 1.6,
+                                    color: AGLDemoColors.periwinkleColor
+                                        .withValues(alpha: 0.78),
+                                  ),
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
                       ),
                     ),
