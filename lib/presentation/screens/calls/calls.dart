@@ -2,6 +2,8 @@ import 'package:flutter_ics_homescreen/export.dart';
 import 'package:flutter_ics_homescreen/presentation/common_widget/agl_text_keyboard.dart';
 import 'package:intl/intl.dart';
 
+import 'call_avatar.dart';
+
 enum _PhoneSection { recents, contacts, dial }
 
 class CallsPage extends ConsumerStatefulWidget {
@@ -734,22 +736,11 @@ class _DialView extends ConsumerWidget {
                             ),
                             child: Row(
                               children: [
-                                CircleAvatar(
-                                  radius: 22,
+                                CallAvatar(
+                                  photo: match.contact.photo,
+                                  size: 44,
                                   backgroundColor:
                                       AGLDemoColors.backgroundInsetColor,
-                                  backgroundImage: match.contact.photo == null
-                                      ? null
-                                      : MemoryImage(match.contact.photo!),
-                                  child: match.contact.photo == null
-                                      ? Text(
-                                          match.contact.initials,
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        )
-                                      : null,
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
@@ -1071,21 +1062,9 @@ class _ContactAvatar extends StatelessWidget {
   const _ContactAvatar({required this.contact});
   final PhoneContact contact;
   @override
-  Widget build(BuildContext context) => CircleAvatar(
-        radius: 34,
-        backgroundColor: AGLDemoColors.resolutionBlueColor,
-        backgroundImage:
-            contact.photo == null ? null : MemoryImage(contact.photo!),
-        child: contact.photo == null
-            ? Text(
-                contact.initials,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                ),
-              )
-            : null,
+  Widget build(BuildContext context) => CallAvatar(
+        photo: contact.photo,
+        size: 68,
       );
 }
 

@@ -203,21 +203,24 @@ class _QuickAction extends StatelessWidget {
     final foreground =
         color ??
         (selected ? AGLDemoColors.yellowColor : AGLDemoColors.periwinkleColor);
-    return Tooltip(
-      message: label,
-      child: SizedBox.square(
-        dimension: color == null ? 48 : 64,
-        child: IconButton(
-          onPressed: onPressed,
-          color: foreground,
-          disabledColor: foreground.withValues(alpha: 0.3),
-          style: IconButton.styleFrom(
-            backgroundColor:
-                color?.withValues(alpha: 0.12) ??
-                foreground.withValues(alpha: selected ? 0.18 : 0.08),
-            shape: const CircleBorder(),
+    return Semantics(
+      toggled: color == null ? selected : null,
+      child: Tooltip(
+        message: label,
+        child: SizedBox.square(
+          dimension: color == null ? 48 : 64,
+          child: IconButton(
+            onPressed: onPressed,
+            color: foreground,
+            disabledColor: foreground.withValues(alpha: 0.3),
+            style: IconButton.styleFrom(
+              backgroundColor:
+                  color?.withValues(alpha: 0.12) ??
+                  foreground.withValues(alpha: selected ? 0.18 : 0.08),
+              shape: const CircleBorder(),
+            ),
+            icon: Icon(icon, size: color == null ? 24 : 30),
           ),
-          icon: Icon(icon, size: color == null ? 24 : 30, color: foreground),
         ),
       ),
     );

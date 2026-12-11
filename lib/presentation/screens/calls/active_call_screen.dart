@@ -23,6 +23,14 @@ class _ActiveCallScreenState extends ConsumerState<ActiveCallScreen> {
   @override
   Widget build(BuildContext context) {
     final call = ref.watch(callStateProvider);
+    ref.listen<String?>(
+      callStateProvider.select((c) => c.activeCallId),
+      (previous, next) {
+        if (previous != next && _dtmfDigits.isNotEmpty) {
+          setState(() => _dtmfDigits = '');
+        }
+      },
+    );
     final notifier = ref.read(callStateProvider.notifier);
     final incoming = call.status == CallStatus.incoming;
     final showKeypad = _showKeypad && !incoming;
