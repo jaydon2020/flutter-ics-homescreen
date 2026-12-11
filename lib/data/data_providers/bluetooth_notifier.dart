@@ -112,6 +112,8 @@ Future<bool> _waitForBlueZConnection(BlueZDevice device) async {
         .timeout(const Duration(seconds: 10));
   } on TimeoutException {
     // The final property check below remains authoritative.
+  } on StateError {
+    // Device properties stream closed before reporting connected.
   }
   return device.connected;
 }
@@ -426,6 +428,7 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
       if (current != null) {
         unawaited(_rejectExternalConnection(device));
       } else {
+        unawaited(_ensureHandsFreeProfile(device));
         unawaited(_updateDeviceBlocks(device));
       }
     } else if (!device.connected &&
@@ -607,8 +610,10 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
       _devices[device.address] = device;
       _publishDevices();
 
+      if (_disposed) return false;
       if (ref.read(appProvider) == AppState.bluetoothScan) {
         await exitScanMode();
+        if (_disposed) return false;
         ref.read(appProvider.notifier).replace(AppState.bluetooth);
         leftScanPage = true;
       }
@@ -616,6 +621,7 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
       // Pairing may establish a temporary connection. Reset it so every
       // successful pairing follows the same explicit connection sequence.
       if (device.connected) await _disconnectDevice(device);
+      if (_disposed) return false;
       if (current?.connected ?? false) {
         _updateState(
           (state) => state.copyWith(
@@ -623,14 +629,18 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
           ),
         );
         await _disconnectDevice(current!);
+        if (_disposed) return false;
         _updateState(
           (state) => state.copyWith(clearDisconnectingAddress: true),
         );
       }
       if (!device.connected) await connectBlueZDevice(device);
+      if (_disposed) return false;
       _connectedAddresses.add(device.address);
       await _ensureHandsFreeProfile(device);
+      if (_disposed) return false;
       await _applyDeviceBlocks(device);
+      if (_disposed) return false;
       _publishDevices();
       return true;
     } catch (e) {
