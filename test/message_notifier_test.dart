@@ -108,7 +108,7 @@ void main() {
     expect(container.read(messagesProvider).error, contains('still loading'));
     expect(backend.pushed, isNull);
     gate.complete();
-    await Future<void>.delayed(const Duration(milliseconds: 40));
+    await waitForMap(container, backend);
     expect(
         backend.filtersSeen.every((f) =>
             !f.containsKey('PeriodBegin') && !f.containsKey('PeriodEnd')),

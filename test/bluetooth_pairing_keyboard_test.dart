@@ -71,7 +71,13 @@ void main() {
   ]) {
     testWidgets('$type uses a digits-only keypad and submits the entered code',
         (tester) async {
+      final previousAllowRuntimeFetching =
+          GoogleFonts.config.allowRuntimeFetching;
       GoogleFonts.config.allowRuntimeFetching = false;
+      addTearDown(
+        () => GoogleFonts.config.allowRuntimeFetching =
+            previousAllowRuntimeFetching,
+      );
       final notifier = _PairingNotifier(BlueZAgentRequest(
           requestId: 1,
           requestType: type,
@@ -168,7 +174,13 @@ void main() {
   testWidgets(
       'timeout closes the keypad and a new request refocuses an empty field',
       (tester) async {
+    final previousAllowRuntimeFetching =
+        GoogleFonts.config.allowRuntimeFetching;
     GoogleFonts.config.allowRuntimeFetching = false;
+    addTearDown(
+      () => GoogleFonts.config.allowRuntimeFetching =
+          previousAllowRuntimeFetching,
+    );
     final notifier = _PairingNotifier(const BlueZAgentRequest(
         requestId: 1, requestType: AgentRequestType.requestPinCode));
     final container = ProviderContainer(
@@ -203,7 +215,13 @@ void main() {
 
   testWidgets('confirmation requests do not open an input keypad',
       (tester) async {
+    final previousAllowRuntimeFetching =
+        GoogleFonts.config.allowRuntimeFetching;
     GoogleFonts.config.allowRuntimeFetching = false;
+    addTearDown(
+      () => GoogleFonts.config.allowRuntimeFetching =
+          previousAllowRuntimeFetching,
+    );
     final notifier = _PairingNotifier(const BlueZAgentRequest(
         requestId: 1,
         requestType: AgentRequestType.requestConfirmation,

@@ -9,7 +9,8 @@ void main() {
     addTearDown(() => directory.delete(recursive: true));
     final file = File('${directory.path}/data');
     await file.writeAsString('123456789');
-    expect(readBoundedText(file, 8), throwsA(isA<FileSystemException>()));
+    await expectLater(
+        readBoundedText(file, 8), throwsA(isA<FileSystemException>()));
     expect(await readBoundedText(file, 9), '123456789');
   });
   test('phonebook contact count and photo allocations are bounded', () {
