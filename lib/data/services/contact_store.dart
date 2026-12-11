@@ -1,11 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
+import 'dart:isolate';
 
 import 'package:flutter_ics_homescreen/data/models/phone_models.dart';
 import 'package:flutter_ics_homescreen/data/services/phone_parsers.dart';
 import 'phone_data_limits.dart';
 import 'encrypted_phone_cache.dart';
+
+Future<dynamic> _decodeJson(String source) =>
+    Isolate.run(() => jsonDecode(source));
 
 void validatePhonebook(String source) {
   if (source.trim().isEmpty) return;
@@ -36,11 +39,15 @@ class CachedPhonebook {
 }
 
 class ContactStore {
-  ContactStore(this.file, {this.cache = const EncryptedPhoneCache()}) {
+  ContactStore(
+    this.file, {
+    this.cache = const EncryptedPhoneCache(),
+    void Function(String)? onError,
+  }) {
     _writes = cache
         .migrate(file, maxContactCacheBytes, 'contacts')
         .catchError((Object _) {
-      debugPrint(
+      onError?.call(
           'Legacy contact cache could not be migrated to secure storage.');
     });
   }
@@ -130,6 +137,7 @@ class ContactStore {
         'revision': revision,
         'listing': listing,
       };
+<<<<<<< HEAD
       final encoded = jsonEncode({'version': 2, 'phones': phones});
       if (utf8.encode(encoded).length > maxContactCacheBytes) {
         throw const FormatException(
@@ -139,6 +147,21 @@ class ContactStore {
     });
     _writes = write.then((_) {}, onError: (Object _, StackTrace __) {});
     return write;
+=======
+
+  Future<CachedPhonebook?> _readPhone(String address) async {
+    final source = await readPhoneCache(_file(address), maxContactCacheBytes);
+    if (source == null) return null;
+    final data = await _decodeJson(source);
+    if (data is! Map || data['version'] != 1) {
+      throw const FormatException('Unsupported contact cache format');
+    }
+    final phonebook = _decode(data);
+    if (_key(phonebook.address) != _key(address)) {
+      throw const FormatException('Contact cache does not match the phone');
+    }
+    return phonebook;
+>>>>>>> d6a319e (Decouple data services from Flutter SDK and Riverpod providers)
   }
 
   Future<void> remove(String address) {

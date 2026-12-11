@@ -1,6 +1,5 @@
 import 'obex_session.dart';
 import 'package:bluez_obex_native/bluez_obex_native.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 abstract interface class MapObexBackend implements ObexTransport {
   Future<BlueZObexMessageAccessProps> messageAccessProperties();
@@ -58,6 +57,3 @@ class NativeMapObexBackend extends NativeObexSession implements MapObexBackend {
           {Map<String, Object?> args = const {}}) =>
       _access.pushMessage(sourceFile, folder, args: args);
 }
-
-final mapObexBackendFactoryProvider =
-    Provider<MapObexBackend Function()>((ref) => NativeMapObexBackend.new);

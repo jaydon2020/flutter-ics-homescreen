@@ -1,18 +1,27 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
+import 'dart:isolate';
 
 import 'package:flutter_ics_homescreen/data/models/message_models.dart';
 import 'phone_data_limits.dart';
 import 'encrypted_phone_cache.dart';
 
+Future<dynamic> _decodeJson(String source) =>
+    Isolate.run(() => jsonDecode(source));
+
 /// Private, atomic snapshots, isolated by Bluetooth address.
 class MessageStore {
-  MessageStore(this.directory, {this.cache = const EncryptedPhoneCache()}) {
+  MessageStore(
+    this.directory, {
+    this.cache = const EncryptedPhoneCache(),
+    void Function(String)? onError,
+  }) : _onError = onError {
     _writes = _migrateLegacy().catchError((Object _) {
-      debugPrint('Could not inspect legacy message caches.');
+      _onError?.call('Could not inspect legacy message caches.');
     });
   }
+
+  final void Function(String)? _onError;
 
   Future<void> _migrateLegacy() async {
     if (!await directory.exists()) return;
@@ -25,7 +34,7 @@ class MessageStore {
           await cache.migrate(entry, maxMessageCacheBytes,
               'messages/${entry.uri.pathSegments.last}');
         } catch (_) {
-          debugPrint(
+          _onError?.call(
               'Legacy message cache could not be migrated to secure storage.');
         }
       }
@@ -51,11 +60,17 @@ class MessageStore {
 
   Future<List<MessageItem>> load(String address) => _queue(() async {
         final file = _file(address);
+<<<<<<< HEAD
         await cache.cleanInterrupted(file);
         if (!await file.exists()) return <MessageItem>[];
         final source = await cache.read(
             file, maxMessageCacheBytes, 'messages/${file.uri.pathSegments.last}');
         final decoded = await compute(jsonDecode, source);
+=======
+        final source = await readPhoneCache(file, maxMessageCacheBytes);
+        if (source == null) return <MessageItem>[];
+        final decoded = await _decodeJson(source);
+>>>>>>> d6a319e (Decouple data services from Flutter SDK and Riverpod providers)
         if (decoded is! Map) {
           throw const FormatException('Message cache is corrupted');
         }

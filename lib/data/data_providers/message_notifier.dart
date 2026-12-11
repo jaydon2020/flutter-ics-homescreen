@@ -15,6 +15,9 @@ import 'package:flutter_ics_homescreen/data/services/message_store.dart';
 import 'package:flutter_ics_homescreen/data/services/encrypted_phone_cache.dart';
 import 'package:flutter_ics_homescreen/data/services/phone_data_limits.dart';
 
+final mapObexBackendFactoryProvider =
+    Provider<MapObexBackend Function()>((ref) => NativeMapObexBackend.new);
+
 final messageStoreProvider =
     Provider<MessageStore?>((ref) => MessageStore.forCurrentUser());
 
