@@ -49,43 +49,74 @@ class MessageStore {
     return File('${directory.path}/$key.json');
   }
 
-  Future<List<MessageItem>> load(String address) async {
-    await _writes;
-    final file = _file(address);
-    await cache.cleanInterrupted(file);
-    if (!await file.exists()) return [];
-    final source = await cache.read(
-        file, maxMessageCacheBytes, 'messages/${file.uri.pathSegments.last}');
-    final value = await compute(jsonDecode, source) as Map<String, dynamic>;
-    if (value['version'] != 1 || value['address'] != address.toUpperCase()) {
-      throw const FormatException('Message cache does not match the phone');
-    }
-    final stored = (value['messages'] as List)
-        .map((item) =>
-            MessageItem.fromJson(Map<String, dynamic>.from(item as Map)))
-        .toList();
-    final limited = _latest(stored);
-    var bodyBytes = 0;
-    var trimmed = limited.length != stored.length;
-    final recent = <MessageItem>[];
-    for (final item in limited) {
-      final size = item.body == null ? 0 : utf8.encode(item.body!).length;
-      if (size > maxMessageBytes || bodyBytes + size > maxMessageBodyBytes) {
-        recent.add(MessageItem(props: item.props));
-        trimmed = true;
-      } else {
-        recent.add(item);
-        bodyBytes += size;
-      }
-    }
-    if (trimmed || recent.length != stored.length) await save(address, recent);
-    return recent;
-  }
+  Future<List<MessageItem>> load(String address) => _queue(() async {
+        final file = _file(address);
+        await cache.cleanInterrupted(file);
+        if (!await file.exists()) return <MessageItem>[];
+        final source = await cache.read(
+            file, maxMessageCacheBytes, 'messages/${file.uri.pathSegments.last}');
+        final decoded = await compute(jsonDecode, source);
+        if (decoded is! Map) {
+          throw const FormatException('Message cache is corrupted');
+        }
+        final value = Map<String, dynamic>.from(decoded);
+        if (value['version'] != 1 || value['address'] != address.toUpperCase()) {
+          throw const FormatException('Message cache does not match the phone');
+        }
+        final rawMessages = value['messages'];
+        if (rawMessages is! List) {
+          throw const FormatException('Message cache is corrupted');
+        }
+        final stored = <MessageItem>[];
+        for (final item in rawMessages) {
+          if (item is! Map) {
+            throw const FormatException('Message cache is corrupted');
+          }
+          stored.add(MessageItem.fromJson(Map<String, dynamic>.from(item)));
+        }
+        final limited = _latest(stored);
+        var bodyBytes = 0;
+        var trimmed = limited.length != stored.length;
+        final recent = <MessageItem>[];
+        for (final item in limited) {
+          final size = item.body == null ? 0 : utf8.encode(item.body!).length;
+          if (size > maxMessageBytes || bodyBytes + size > maxMessageBodyBytes) {
+            recent.add(MessageItem(props: item.props));
+            trimmed = true;
+          } else {
+            recent.add(item);
+            bodyBytes += size;
+          }
+        }
+        if (trimmed || recent.length != stored.length) {
+          await _write(address, recent);
+        }
+        return recent;
+      });
 
-  Future<void> _queue(Future<void> Function() operation) {
+  Future<T> _queue<T>(Future<T> Function() operation) {
     final task = _writes.then((_) => operation());
     _writes = task.then((_) {}, onError: (Object _, StackTrace __) {});
     return task;
+  }
+
+  String _encode(String address, List<MessageItem> messages) {
+    final source = jsonEncode({
+      'version': 1,
+      'address': address.toUpperCase(),
+      'messages': _latest(messages).map((item) => item.toJson()).toList()
+    });
+    if (utf8.encode(source).length > maxMessageCacheBytes) {
+      throw const FormatException(
+          'Message cache exceeds the supported size limit');
+    }
+    return source;
+  }
+
+  Future<void> _write(String address, List<MessageItem> messages) async {
+    final source = _encode(address, messages);
+    final file = _file(address);
+    await cache.write(file, source, 'messages/${file.uri.pathSegments.last}');
   }
 
   List<MessageItem> _latest(List<MessageItem> items) {
@@ -104,14 +135,11 @@ class MessageStore {
   }
 
   Future<void> save(String address, List<MessageItem> messages) {
-    final source = jsonEncode({
-      'version': 1,
-      'address': address.toUpperCase(),
-      'messages': _latest(messages).map((item) => item.toJson()).toList()
-    });
-    if (utf8.encode(source).length > maxMessageCacheBytes) {
-      return Future.error(const FormatException(
-          'Message cache exceeds the supported size limit'));
+    final String source;
+    try {
+      source = _encode(address, messages);
+    } on FormatException catch (error) {
+      return Future.error(error);
     }
     return _queue(() async {
       final file = _file(address);

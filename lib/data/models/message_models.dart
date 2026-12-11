@@ -55,27 +55,58 @@ class MessageItem {
         'body': body,
       };
 
-  factory MessageItem.fromJson(Map<String, dynamic> value) => MessageItem(
-        props: BlueZObexMessageProps(
-          objectPath: value['objectPath'] as String,
-          folder: value['folder'] as String? ?? '',
-          subject: value['subject'] as String? ?? '',
-          timestamp: value['timestamp'] as String? ?? '',
-          sender: value['sender'] as String? ?? '',
-          senderAddress: value['senderAddress'] as String? ?? '',
-          replyTo: value['replyTo'] as String? ?? '',
-          recipient: value['recipient'] as String? ?? '',
-          recipientAddress: value['recipientAddress'] as String? ?? '',
-          type: value['type'] as String? ?? '',
-          size: value['size'] as int? ?? 0,
-          read: value['read'] as bool? ?? false,
-          sent: value['sent'] as bool? ?? false,
-          deleted: value['deleted'] as bool? ?? false,
-          direction: value['direction'] as String? ?? '',
-          conversationId: value['conversationId'] as int? ?? 0,
-        ),
-        body: value['body'] as String?,
-      );
+  factory MessageItem.fromJson(Map<String, dynamic> value) {
+    final objectPath = value['objectPath'];
+    if (objectPath is! String) {
+      throw const FormatException('Message item missing objectPath');
+    }
+    String readString(String key) {
+      final raw = value[key];
+      if (raw == null) return '';
+      if (raw is String) return raw;
+      throw FormatException('Invalid $key field');
+    }
+
+    int readInt(String key) {
+      final raw = value[key];
+      if (raw == null) return 0;
+      if (raw is int) return raw;
+      throw FormatException('Invalid $key field');
+    }
+
+    bool readBool(String key) {
+      final raw = value[key];
+      if (raw == null) return false;
+      if (raw is bool) return raw;
+      throw FormatException('Invalid $key field');
+    }
+
+    final body = value['body'];
+    if (body != null && body is! String) {
+      throw const FormatException('Invalid body field');
+    }
+    return MessageItem(
+      props: BlueZObexMessageProps(
+        objectPath: objectPath,
+        folder: readString('folder'),
+        subject: readString('subject'),
+        timestamp: readString('timestamp'),
+        sender: readString('sender'),
+        senderAddress: readString('senderAddress'),
+        replyTo: readString('replyTo'),
+        recipient: readString('recipient'),
+        recipientAddress: readString('recipientAddress'),
+        type: readString('type'),
+        size: readInt('size'),
+        read: readBool('read'),
+        sent: readBool('sent'),
+        deleted: readBool('deleted'),
+        direction: readString('direction'),
+        conversationId: readInt('conversationId'),
+      ),
+      body: body as String?,
+    );
+  }
 
   MessageItem withRead(bool read) =>
       MessageItem.fromJson({...toJson(), 'read': read});
