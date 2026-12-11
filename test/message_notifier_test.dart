@@ -1,4 +1,4 @@
-import 'support/phone_cache.dart';
+import 'helpers/phone_cache.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter_ics_homescreen/data/services/phone_data_limits.dart';
@@ -14,7 +14,7 @@ import 'package:flutter_ics_homescreen/data/models/message_models.dart';
 import 'package:flutter_ics_homescreen/data/services/map_obex_backend.dart';
 import 'package:flutter_ics_homescreen/data/services/message_store.dart';
 
-import 'support/fake_map.dart';
+import 'helpers/fake_map.dart';
 
 void main() {
   test('caps large listings and reports skipped oversized message bodies',

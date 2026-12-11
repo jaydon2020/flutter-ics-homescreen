@@ -5,6 +5,8 @@ import 'package:flutter_ics_homescreen/presentation/screens/calls/calls.dart';
 import 'package:bluez_obex_native/bluez_obex_native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/pump_app.dart';
 import 'package:flutter_ics_homescreen/export.dart'
     show Size, MaterialApp, Scaffold, TextField, EditableText, Icons;
 import 'package:flutter_ics_homescreen/data/data_providers/message_notifier.dart';
@@ -86,18 +88,16 @@ void main() {
   testWidgets(
       'contact Message button chooses a number and opens an empty composer',
       (tester) async {
-    tester.view.physicalSize = const Size(1080, 1920);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
     final container = ProviderContainer(overrides: [
       messagesProvider.overrideWith(FakeMessages.new),
       phoneDataProvider.overrideWith(_Contacts.new),
     ]);
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-        container: container,
-        child: const MaterialApp(home: Scaffold(body: CallsPage()))));
+    await tester.pumpApp(
+      const CallsPage(),
+      container: container,
+      surfaceSize: const Size(1080, 1920),
+    );
     await tester.pump();
     await tester.tap(find.text('Contacts'));
     await tester.pump();
@@ -110,9 +110,11 @@ void main() {
     expect(container.read(messagesProvider).selectedThread!.address,
         '+60 19-876 5432');
     expect(container.read(messagesProvider).selectedThread!.messages, isEmpty);
-    await tester.pumpWidget(UncontrolledProviderScope(
-        container: container,
-        child: const MaterialApp(home: Scaffold(body: MessagesPage()))));
+    await tester.pumpApp(
+      const MessagesPage(),
+      container: container,
+      surfaceSize: const Size(1080, 1920),
+    );
     await tester.pumpAndSettle();
     expect(find.byType(VirtualKeyboard), findsOneWidget);
     expect(find.text('New Contact'), findsOneWidget);
@@ -151,16 +153,14 @@ void main() {
 
   testWidgets('Send during loading explains why and keeps the draft',
       (tester) async {
-    tester.view.physicalSize = const Size(1080, 1920);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
     final container = ProviderContainer(
         overrides: [messagesProvider.overrideWith(FakeMessages.new)]);
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-        container: container,
-        child: const MaterialApp(home: Scaffold(body: MessagesPage()))));
+    await tester.pumpApp(
+      const MessagesPage(),
+      container: container,
+      surfaceSize: const Size(1080, 1920),
+    );
     await tester.pump();
     await tester.tap(find.text('Alex'));
     await tester.pump();
@@ -186,17 +186,14 @@ void main() {
 
   testWidgets('opens a thread, types through VirtualKeyboard, and sends',
       (tester) async {
-    tester.view.physicalSize = const Size(1080, 1920);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
     final container = ProviderContainer(
         overrides: [messagesProvider.overrideWith(FakeMessages.new)]);
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
+    await tester.pumpApp(
+      const MessagesPage(),
       container: container,
-      child: const MaterialApp(home: Scaffold(body: MessagesPage())),
-    ));
+      surfaceSize: const Size(1080, 1920),
+    );
     await tester.pump();
     expect(find.text('Alex'), findsOneWidget);
     await tester.tap(find.text('Alex'));
@@ -224,16 +221,14 @@ void main() {
   testWidgets(
       'a failed reply stays a draft and displays an error without a sent bubble',
       (tester) async {
-    tester.view.physicalSize = const Size(1080, 1920);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
     final container = ProviderContainer(
         overrides: [messagesProvider.overrideWith(FakeMessages.new)]);
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-        container: container,
-        child: const MaterialApp(home: Scaffold(body: MessagesPage()))));
+    await tester.pumpApp(
+      const MessagesPage(),
+      container: container,
+      surfaceSize: const Size(1080, 1920),
+    );
     await tester.pump();
     (container.read(messagesProvider.notifier) as FakeMessages).failSend = true;
     await tester.tap(find.text('Alex'));

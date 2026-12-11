@@ -7,7 +7,7 @@ import 'package:bluez_obex_native/bluez_obex_native.dart' hide BlueZDevice;
 import 'package:flutter_ics_homescreen/data/services/map_obex_backend.dart';
 import 'package:flutter_ics_homescreen/data/services/message_store.dart';
 import 'package:flutter_ics_homescreen/data/services/phone_data_limits.dart';
-import 'support/fake_map.dart';
+import 'helpers/fake_map.dart';
 
 class _Store extends MessageStore {
   _Store() : super(Directory('/tmp/unused-agl-review-store'));

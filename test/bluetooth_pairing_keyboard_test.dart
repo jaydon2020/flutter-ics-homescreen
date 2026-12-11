@@ -1,5 +1,7 @@
 import 'package:bluez_native/bluez_native.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/pump_app.dart';
 import 'dart:ui' show SemanticsAction;
 import 'package:flutter_ics_homescreen/export.dart';
 import 'package:flutter_ics_homescreen/presentation/common_widget/agl_text_keyboard.dart';
@@ -39,20 +41,18 @@ void main() {
   });
   testWidgets('shared text keyboard still accepts letters for contact search',
       (tester) async {
-    tester.view.physicalSize = const Size(1080, 1920);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
     final controller = TextEditingController();
     addTearDown(controller.dispose);
-    await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-            body: Builder(
-                builder: (context) => TextButton(
-                      onPressed: () => showAglTextKeyboard(
-                          context: context, controller: controller),
-                      child: const Text('Search keyboard'),
-                    )))));
+    await tester.pumpApp(
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () =>
+              showAglTextKeyboard(context: context, controller: controller),
+          child: const Text('Search keyboard'),
+        ),
+      ),
+      surfaceSize: const Size(1080, 1920),
+    );
     await tester.tap(find.text('Search keyboard'));
     await tester.pumpAndSettle();
     expect(tester.widget<VirtualKeyboard>(find.byType(VirtualKeyboard)).type,
@@ -71,10 +71,6 @@ void main() {
   ]) {
     testWidgets('$type uses a digits-only keypad and submits the entered code',
         (tester) async {
-      tester.view.physicalSize = const Size(1080, 1920);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
       GoogleFonts.config.allowRuntimeFetching = false;
       final notifier = _PairingNotifier(BlueZAgentRequest(
           requestId: 1,
@@ -83,15 +79,17 @@ void main() {
       final container = ProviderContainer(
           overrides: [bluetoothProvider.overrideWith(() => notifier)]);
       addTearDown(container.dispose);
-      await tester.pumpWidget(UncontrolledProviderScope(
-          container: container,
-          child: const MaterialApp(
-              home: Stack(children: [
-            Scaffold(
-                bottomNavigationBar: SizedBox(
-                    height: 150, child: Center(child: Text('Navigation')))),
-            BluetoothPairingRequest(),
-          ]))));
+      await tester.pumpApp(
+        const Stack(children: [
+          Scaffold(
+              bottomNavigationBar: SizedBox(
+                  height: 150, child: Center(child: Text('Navigation')))),
+          BluetoothPairingRequest(),
+        ]),
+        container: container,
+        surfaceSize: const Size(1080, 1920),
+        wrapInScaffold: false,
+      );
       await tester.runAsync(() => GoogleFonts.pendingFonts());
       await tester.pumpAndSettle();
       await tester.tap(find.text('Confirm'));
@@ -170,21 +168,17 @@ void main() {
   testWidgets(
       'timeout closes the keypad and a new request refocuses an empty field',
       (tester) async {
-    tester.view.physicalSize = const Size(1080, 1920);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
     GoogleFonts.config.allowRuntimeFetching = false;
     final notifier = _PairingNotifier(const BlueZAgentRequest(
         requestId: 1, requestType: AgentRequestType.requestPinCode));
     final container = ProviderContainer(
         overrides: [bluetoothProvider.overrideWith(() => notifier)]);
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-        container: container,
-        child: const MaterialApp(
-            home:
-                Scaffold(body: Stack(children: [BluetoothPairingRequest()])))));
+    await tester.pumpApp(
+      const Stack(children: [BluetoothPairingRequest()]),
+      container: container,
+      surfaceSize: const Size(1080, 1920),
+    );
     await tester.runAsync(() => GoogleFonts.pendingFonts());
     await tester.pumpAndSettle();
     final keyboard = find.byKey(const ValueKey('agl-numeric-keyboard'));
@@ -209,10 +203,6 @@ void main() {
 
   testWidgets('confirmation requests do not open an input keypad',
       (tester) async {
-    tester.view.physicalSize = const Size(1080, 1920);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
     GoogleFonts.config.allowRuntimeFetching = false;
     final notifier = _PairingNotifier(const BlueZAgentRequest(
         requestId: 1,
@@ -221,11 +211,11 @@ void main() {
     final container = ProviderContainer(
         overrides: [bluetoothProvider.overrideWith(() => notifier)]);
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-        container: container,
-        child: const MaterialApp(
-            home:
-                Scaffold(body: Stack(children: [BluetoothPairingRequest()])))));
+    await tester.pumpApp(
+      const Stack(children: [BluetoothPairingRequest()]),
+      container: container,
+      surfaceSize: const Size(1080, 1920),
+    );
     await tester.runAsync(() => GoogleFonts.pendingFonts());
     await tester.pumpAndSettle();
     expect(find.text('123456'), findsOneWidget);

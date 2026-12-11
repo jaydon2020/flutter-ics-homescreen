@@ -1,6 +1,8 @@
-import 'package:flutter_test/flutter_test.dart';
-import 'package:flutter_ics_homescreen/export.dart';
 import 'package:bluez_obex_native/bluez_obex_native.dart' hide BlueZDevice;
+import 'package:flutter_ics_homescreen/export.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'helpers/pump_app.dart';
 
 class _Messages extends MessageNotifier {
   _Messages(this.initial);
@@ -20,10 +22,6 @@ void main() {
     (1080.0, 1440.0, 2.0)
   ]) {
     testWidgets('MAP UI ${spec.$1}x${spec.$2} text ${spec.$3}', (tester) async {
-      tester.view.physicalSize = Size(spec.$1, spec.$2);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
       const thread = MessageThread(
           id: '1234',
           address: '+60123456789',
@@ -60,18 +58,15 @@ void main() {
       final container = ProviderContainer(
           overrides: [messagesProvider.overrideWith(() => _Messages(initial))]);
       addTearDown(container.dispose);
-      await tester.pumpWidget(UncontrolledProviderScope(
-          container: container,
-          child: MaterialApp(
-              theme: ThemeData(useMaterial3: false),
-              home: MediaQuery(
-                  data: MediaQueryData(
-                      size: Size(spec.$1, spec.$2),
-                      textScaler: TextScaler.linear(spec.$3)),
-                  child: const Scaffold(
-                      extendBody: true,
-                      body: MessagesPage(),
-                      bottomNavigationBar: SizedBox(height: 140))))));
+      await tester.pumpApp(
+        const MessagesPage(),
+        container: container,
+        surfaceSize: Size(spec.$1, spec.$2),
+        textScaleFactor: spec.$3,
+        theme: ThemeData(useMaterial3: false),
+        extendBody: true,
+        bottomNavigationBar: const SizedBox(height: 140),
+      );
       await tester.pump();
       final semantics = tester.ensureSemantics();
       await tester.pump();

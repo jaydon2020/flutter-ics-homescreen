@@ -1,11 +1,13 @@
 import 'package:bluez_obex_native/bluez_obex_native.dart';
 import 'package:flutter_ics_homescreen/export.dart'
-    show MaterialApp, Scaffold, Size, ListView, ValueKey;
+    show Size, ListView, ValueKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_ics_homescreen/data/data_providers/message_notifier.dart';
 import 'package:flutter_ics_homescreen/data/models/message_models.dart';
 import 'package:flutter_ics_homescreen/presentation/screens/messages/messages.dart';
+
+import 'helpers/pump_app.dart';
 
 class _Messages extends MessageNotifier {
   int count = 30;
@@ -48,17 +50,15 @@ void main() {
   testWidgets(
       'opens latest, follows new replies, preserves history while reading',
       (tester) async {
-    tester.view.physicalSize = const Size(1080, 1920);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
     final notifier = _Messages();
     final container = ProviderContainer(
         overrides: [messagesProvider.overrideWith(() => notifier)]);
     addTearDown(container.dispose);
-    await tester.pumpWidget(UncontrolledProviderScope(
-        container: container,
-        child: const MaterialApp(home: Scaffold(body: MessagesPage()))));
+    await tester.pumpApp(
+      const MessagesPage(),
+      container: container,
+      surfaceSize: const Size(1080, 1920),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Message 29').hitTestable(), findsOneWidget);
     notifier.receive();

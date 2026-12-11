@@ -5,8 +5,8 @@ import 'package:bluez_obex_native/bluez_obex_native.dart' hide BlueZDevice;
 import 'package:flutter_ics_homescreen/export.dart';
 import 'package:flutter_ics_homescreen/data/services/map_obex_backend.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'support/fake_map.dart';
-import 'support/wait_for_provider.dart';
+import 'helpers/fake_map.dart';
+import 'helpers/wait_for_provider.dart';
 
 class _PausedMap extends FakeMap {
   final started = Completer<void>();

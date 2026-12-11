@@ -4,7 +4,7 @@ import 'package:flutter_ics_homescreen/export.dart';
 
 import 'package:flutter_ics_homescreen/data/data_providers/storage_client.dart';
 
-import 'support/storage_fixture.dart';
+import 'helpers/storage_fixture.dart';
 
 void main() {
   late StorageClient storageClient;

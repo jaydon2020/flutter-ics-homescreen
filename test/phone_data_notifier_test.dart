@@ -1,4 +1,4 @@
-import 'support/phone_cache.dart';
+import 'helpers/phone_cache.dart';
 import 'dart:async';
 import 'package:bluez_native/bluez_native.dart';
 import 'package:bluez_native/src/ffi/types.dart' show BlueZDeviceProps;
@@ -7,8 +7,8 @@ import 'package:flutter_ics_homescreen/export.dart';
 import 'package:flutter_ics_homescreen/data/services/contact_store.dart';
 import 'package:flutter_ics_homescreen/data/services/obex_backend.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'support/fake_map.dart' show FakeBluetooth;
-import 'support/wait_for_provider.dart';
+import 'helpers/fake_map.dart' show FakeBluetooth;
+import 'helpers/wait_for_provider.dart';
 
 class FakePbap extends Fake implements ObexBackend {
   final controller = StreamController<BlueZObexEvent>.broadcast();

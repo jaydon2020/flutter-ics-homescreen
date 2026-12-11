@@ -1,25 +1,23 @@
-import 'package:flutter_ics_homescreen/export.dart'
-    show MaterialApp, Scaffold, SizedBox, Icons;
-import 'package:flutter_test/flutter_test.dart';
 import 'dart:ui' show SemanticsAction;
+import 'package:flutter_ics_homescreen/export.dart' show SizedBox, Icons;
+import 'package:flutter_test/flutter_test.dart';
 import 'package:new_virtual_keyboard/virtual_keyboard.dart';
+
+import 'helpers/pump_app.dart';
 
 void main() {
   testWidgets('held backspace stops when the keyboard is removed',
       (tester) async {
     var presses = 0;
-    await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-            body: VirtualKeyboard(
-                height: 400,
-                type: VirtualKeyboardType.Alphanumeric,
-                onKeyPress: (_) => presses++))));
+    await tester.pumpApp(VirtualKeyboard(
+        height: 400,
+        type: VirtualKeyboardType.Alphanumeric,
+        onKeyPress: (_) => presses++));
     final gesture = await tester
         .startGesture(tester.getCenter(find.byIcon(Icons.backspace)));
     await tester.pump(const Duration(milliseconds: 700));
     final before = presses;
-    await tester
-        .pumpWidget(const MaterialApp(home: Scaffold(body: SizedBox.shrink())));
+    await tester.pumpApp(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 500));
     expect(presses, before);
     await gesture.up();
@@ -29,12 +27,9 @@ void main() {
     testWidgets('action keys can be identified and activated with semantics',
         (tester) async {
       final actions = <VirtualKeyboardKeyAction?>[];
-      await tester.pumpWidget(MaterialApp(
-          home: Scaffold(
-              body: VirtualKeyboard(
-                  type: VirtualKeyboardType.Alphanumeric,
-                  onKeyPress: (VirtualKeyboardKey key) =>
-                      actions.add(key.action)))));
+      await tester.pumpApp(VirtualKeyboard(
+          type: VirtualKeyboardType.Alphanumeric,
+          onKeyPress: (VirtualKeyboardKey key) => actions.add(key.action)));
       final semantics = tester.ensureSemantics();
       await tester.pump();
       for (final label in ['Shift', 'Space', 'Return', 'Backspace']) {

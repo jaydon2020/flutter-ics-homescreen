@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_ics_homescreen/data/services/encrypted_phone_cache.dart';
 import 'package:flutter_ics_homescreen/data/services/message_store.dart';
 import 'package:flutter_ics_homescreen/data/services/contact_store.dart';
-import 'support/phone_cache.dart';
+import 'helpers/phone_cache.dart';
 
 Future<List<int>> _wrongKey() async => List<int>.filled(32, 42);
 Future<List<int>> _unavailable() async => throw const PhoneCacheUnavailable();
