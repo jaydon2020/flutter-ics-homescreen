@@ -699,7 +699,6 @@ class _DialView extends ConsumerWidget {
                 final match = matches[index];
                 return Semantics(
                   button: true,
-                  excludeSemantics: true,
                   label: 'Use ${match.contact.name}, ${match.number}',
                   child: Material(
                     color: AGLDemoColors.resolutionBlueColor,
@@ -710,65 +709,68 @@ class _DialView extends ConsumerWidget {
                       ),
                       borderRadius: BorderRadius.circular(16),
                       onTap: () => onSelectNumber(match.number),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 64),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 8,
-                          ),
-                          child: Row(
-                            children: [
-                              CircleAvatar(
-                                radius: 22,
-                                backgroundColor:
-                                    AGLDemoColors.backgroundInsetColor,
-                                backgroundImage: match.contact.photo == null
-                                    ? null
-                                    : MemoryImage(match.contact.photo!),
-                                child: match.contact.photo == null
-                                    ? Text(
-                                        match.contact.initials,
+                      child: ExcludeSemantics(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(minHeight: 64),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 22,
+                                  backgroundColor:
+                                      AGLDemoColors.backgroundInsetColor,
+                                  backgroundImage: match.contact.photo == null
+                                      ? null
+                                      : MemoryImage(match.contact.photo!),
+                                  child: match.contact.photo == null
+                                      ? Text(
+                                          match.contact.initials,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        )
+                                      : null,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        match.contact.name,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
                                           color: Colors.white,
+                                          fontSize: 17,
                                           fontWeight: FontWeight.w600,
                                         ),
-                                      )
-                                    : null,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      match.contact.name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 17,
-                                        fontWeight: FontWeight.w600,
                                       ),
-                                    ),
-                                    Text(
-                                      match.number,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: AGLDemoColors.periwinkleColor,
-                                        fontSize: 14,
+                                      Text(
+                                        match.number,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: AGLDemoColors.periwinkleColor,
+                                          fontSize: 14,
+                                        ),
                                       ),
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              const Icon(
-                                Icons.north_west_rounded,
-                                color: AGLDemoColors.jordyBlueColor,
-                              ),
-                            ],
+                                const Icon(
+                                  Icons.north_west_rounded,
+                                  color: AGLDemoColors.jordyBlueColor,
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
