@@ -166,6 +166,7 @@ class _ActiveCallScreenState extends ConsumerState<ActiveCallScreen> {
                         : Icons.mic_rounded,
                     label: call.isMuted ? 'Unmute' : 'Mute',
                     selected: call.isMuted,
+                    isToggle: true,
                     selectedColor: AGLDemoColors.yellowColor,
                     onPressed: notifier.toggleMute,
                   ),
@@ -173,6 +174,7 @@ class _ActiveCallScreenState extends ConsumerState<ActiveCallScreen> {
                     icon: Icons.dialpad_rounded,
                     label: _showKeypad ? 'Hide keypad' : 'Keypad',
                     selected: _showKeypad,
+                    isToggle: true,
                     onPressed: () =>
                         setState(() => _showKeypad = !_showKeypad),
                   ),
@@ -296,6 +298,7 @@ class _CallAction extends ConsumerWidget {
     required this.label,
     required this.onPressed,
     this.selected = false,
+    this.isToggle = false,
     this.selectedColor = AGLDemoColors.jordyBlueColor,
     this.fillColor,
   });
@@ -304,6 +307,7 @@ class _CallAction extends ConsumerWidget {
   final String label;
   final VoidCallback onPressed;
   final bool selected;
+  final bool isToggle;
   final Color selectedColor;
   final Color? fillColor;
 
@@ -312,53 +316,55 @@ class _CallAction extends ConsumerWidget {
     final call = ref.watch(callStateProvider);
     final enabled = call.connected && !call.busy;
     final color = fillColor ?? selectedColor;
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      selected: selected,
-      label: label,
-      child: SizedBox(
-        width: 104,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox.square(
-              dimension: 96,
-              child: ElevatedButton(
-                onPressed: enabled ? onPressed : null,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor:
-                      fillColor ??
-                      (selected
-                          ? color.withValues(alpha: 0.24)
-                          : AGLDemoColors.resolutionBlueColor),
-                  foregroundColor: fillColor == null && !selected
-                      ? Colors.white
-                      : fillColor == null
-                      ? color
-                      : Colors.white,
-                  elevation: fillColor == null ? 0 : 3,
-                  padding: EdgeInsets.zero,
-                  shape: const CircleBorder(),
-                  side: fillColor == null
-                      ? BorderSide(
-                          color: selected
-                              ? color
-                              : AGLDemoColors.jordyBlueColor.withValues(
-                                  alpha: 0.22,
-                                ),
-                        )
-                      : BorderSide.none,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minWidth: 104),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            label: label,
+            toggled: isToggle ? selected : null,
+            child: Tooltip(
+              message: label,
+              child: SizedBox.square(
+                dimension: 96,
+                child: ElevatedButton(
+                  onPressed: enabled ? onPressed : null,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor:
+                        fillColor ??
+                        (selected
+                            ? color.withValues(alpha: 0.24)
+                            : AGLDemoColors.resolutionBlueColor),
+                    foregroundColor: fillColor == null && !selected
+                        ? Colors.white
+                        : fillColor == null
+                        ? color
+                        : Colors.white,
+                    elevation: fillColor == null ? 0 : 3,
+                    padding: EdgeInsets.zero,
+                    shape: const CircleBorder(),
+                    side: fillColor == null
+                        ? BorderSide(
+                            color: selected
+                                ? color
+                                : AGLDemoColors.jordyBlueColor.withValues(
+                                    alpha: 0.22,
+                                  ),
+                          )
+                        : BorderSide.none,
+                  ),
+                  child: Icon(icon, size: 57),
                 ),
-                child: Icon(icon, size: 57),
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
+          ),
+          const SizedBox(height: 8),
+          ExcludeSemantics(
+            child: Text(
               label,
               maxLines: 1,
-              overflow: TextOverflow.fade,
-              softWrap: false,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 15,
                 color: selected
@@ -366,8 +372,8 @@ class _CallAction extends ConsumerWidget {
                     : AGLDemoColors.periwinkleColor.withValues(alpha: 0.86),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
