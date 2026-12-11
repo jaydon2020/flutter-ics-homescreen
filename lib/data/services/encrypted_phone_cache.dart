@@ -124,7 +124,15 @@ class _PhoneCacheKey {
   }
 }
 
+Future<void> _rejectSymlink(String path) async {
+  if (await FileSystemEntity.type(path, followLinks: false) ==
+      FileSystemEntityType.link) {
+    throw FileSystemException('Refusing symlink in phone cache', path);
+  }
+}
+
 Future<void> _protect(String mode, String path) async {
+  await _rejectSymlink(path);
   final result = await Process.run('chmod', [mode, path]);
   if (result.exitCode != 0) throw const PhoneCacheUnavailable();
 }
@@ -152,6 +160,7 @@ class EncryptedPhoneCache {
 
   Future<void> cleanInterrupted(File file) async {
     final temporary = File('${file.path}.tmp');
+    await _rejectSymlink(temporary.path);
     if (await temporary.exists()) await temporary.delete();
   }
 
@@ -169,6 +178,8 @@ class EncryptedPhoneCache {
   }
 
   Future<String> read(File file, int maximumBytes, String context) async {
+    await _rejectSymlink(file.parent.path);
+    await _rejectSymlink(file.path);
     await cleanInterrupted(file);
     final source = await readBoundedText(
         file, ((maximumBytes + 30) * 4 ~/ 3) + _header.length + 4);
@@ -198,6 +209,8 @@ class EncryptedPhoneCache {
   }
 
   Future<void> write(File file, String source, String context) async {
+    await _rejectSymlink(file.parent.path);
+    await _rejectSymlink(file.path);
     await cleanInterrupted(file);
     // Encrypt away from the UI isolate, and before creating a temporary file.
     final encrypted =
@@ -205,9 +218,17 @@ class EncryptedPhoneCache {
     await file.parent.create(recursive: true);
     await _protect('700', file.parent.path);
     final temporary = File('${file.path}.tmp');
-    await temporary.create();
-    await _protect('600', temporary.path);
-    await temporary.writeAsString(encrypted, flush: true);
-    await temporary.rename(file.path);
+    try {
+      await temporary.create();
+      await _protect('600', temporary.path);
+      await temporary.writeAsString(encrypted, flush: true);
+      await _rejectSymlink(file.path);
+      await temporary.rename(file.path);
+    } finally {
+      if (await FileSystemEntity.type(temporary.path, followLinks: false) ==
+          FileSystemEntityType.file) {
+        await temporary.delete();
+      }
+    }
   }
 }
