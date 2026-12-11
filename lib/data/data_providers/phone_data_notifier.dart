@@ -43,7 +43,11 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
     ref.onDispose(() {
       _disposed = true;
       ++_requestGeneration;
-      unawaited(_connectionQueue.then((_) => _disposeNative()));
+      unawaited(
+        _connectionQueue
+            .then((_) => _operationQueue)
+            .then((_) => _disposeNative()),
+      );
     });
     ref.listen(bluetoothProvider, (previous, next) => _syncBluetooth(next));
     return const PhoneDataState();
@@ -123,7 +127,9 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
       busy: true,
     );
     final cachedContacts = _loadCachedContacts(generation, address);
+    final operations = _operationQueue;
     final task = _connectionQueue.then((_) async {
+      await operations;
       await _disposeNative();
       if (!_isCurrent(generation)) return;
       await cachedContacts;
@@ -188,7 +194,9 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
     ++_requestGeneration;
     _requestedAddress = null;
     state = const PhoneDataState();
-    final task = _connectionQueue.then((_) => _disposeNative());
+    final operations = _operationQueue;
+    final task =
+        _connectionQueue.then((_) => operations).then((_) => _disposeNative());
     _connectionQueue = task.then((_) {}, onError: (Object _, StackTrace __) {});
     await task;
   }
@@ -227,8 +235,16 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
         debugPrint('Could not close phone data session (${error.runtimeType})');
       }
     }
-    if (directory != null && await directory.exists()) {
-      await directory.delete(recursive: true);
+    try {
+      if (directory != null && await directory.exists()) {
+        await directory.delete(recursive: true);
+      }
+    } catch (error) {
+      if (kDebugMode) {
+        debugPrint(
+          'Could not remove PBAP temporary files (${error.runtimeType})',
+        );
+      }
     }
   }
 
