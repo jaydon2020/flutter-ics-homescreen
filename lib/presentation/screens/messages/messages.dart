@@ -1,5 +1,6 @@
 import 'package:flutter_ics_homescreen/export.dart';
 import 'package:intl/intl.dart';
+import 'package:flutter_ics_homescreen/data/services/phone_data_limits.dart';
 import 'package:flutter_ics_homescreen/presentation/common_widget/agl_text_keyboard.dart';
 
 class MessagesPage extends ConsumerStatefulWidget {
@@ -180,7 +181,8 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                     ]),
                     const Padding(
                         padding: EdgeInsets.only(top: 8),
-                        child: Text('Showing messages from the last 3 months.',
+                        child: Text(
+                            'Showing up to $maxMessagesPerFolder newest messages per folder, regardless of age.',
                             style: TextStyle(
                                 color: AGLDemoColors.periwinkleColor,
                                 fontSize: 18))),

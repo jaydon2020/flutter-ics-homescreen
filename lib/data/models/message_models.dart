@@ -6,16 +6,6 @@ enum MessagesConnectionStatus { disconnected, connecting, connected, error }
 
 enum MessageFolder { inbox, sent, all }
 
-DateTime messageHistoryStart(DateTime now) {
-  final month = DateTime(now.year, now.month - 3);
-  final lastDay = DateTime(month.year, month.month + 1, 0).day;
-  return DateTime(
-      month.year, month.month, now.day > lastDay ? lastDay : now.day);
-}
-
-bool messageInHistory(MessageItem item, DateTime now) =>
-    !item.time.isBefore(messageHistoryStart(now)) && !item.time.isAfter(now);
-
 class MessageItem {
   const MessageItem({required this.props, this.body});
   final BlueZObexMessageProps props;

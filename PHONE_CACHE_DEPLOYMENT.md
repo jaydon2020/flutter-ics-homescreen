@@ -5,6 +5,12 @@ authenticated cache/phone identity. Encryption runs outside the UI isolate.
 Directories remain mode 0700; files remain mode 0600 and are replaced atomically.
 The existing `.json` names now contain an encrypted envelope, not readable JSON.
 
+MAP snapshots keep the newest 100 inbox and 100 sent messages regardless of age.
+Each sync gives body downloads a 30-second budget, in addition to connection,
+listing, cancellation, and storage time. Refresh resumes missing bodies, reusing
+those already cached. Existing 1 MiB per-message and 8 MiB combined text limits
+still apply. Older messages outside this window remain on the phone.
+
 ## Required on the AGL target
 
 Provide `secret-tool` (libsecret tools) and a Secret Service implementation on the

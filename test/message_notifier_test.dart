@@ -62,19 +62,17 @@ void main() {
     expect(container.read(messagesProvider).error,
         contains('Message limit reached'));
     expect(container.read(messagesProvider).error,
-        contains('500 messages could not'));
+        contains('$maxMessagesPerFolder messages could not'));
   });
 
-  test(
-      'filters to three months even when the phone ignores date filters and blocks sending during sync',
+  test('loads old messages without date filters and blocks sending during sync',
       () async {
     final gate = Completer<void>();
     final backend = FakeMap()..listGate = gate.future;
     final now = DateTime.now();
     for (final entry in {
-      'recent': now.subtract(const Duration(days: 1)),
-      'old': now.subtract(const Duration(days: 120)),
-      'future': now.add(const Duration(days: 1))
+      'recent': now.subtract(const Duration(days: 120)),
+      'old': now.subtract(const Duration(days: 500))
     }.entries) {
       backend.inbox.add(BlueZObexMessageProps(
           objectPath: '/inbox/${entry.key}',
@@ -113,17 +111,52 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 40));
     expect(
         backend.filtersSeen.every((f) =>
-            RegExp(r'^\d{8}T\d{6}$').hasMatch(f['PeriodBegin'] as String) &&
-            f.containsKey('PeriodEnd')),
+            !f.containsKey('PeriodBegin') && !f.containsKey('PeriodEnd')),
         isTrue);
-    expect(backend.downloads, ['/inbox/recent']);
+    expect(backend.downloads, ['/inbox/recent', '/inbox/old']);
     expect(
-        container.read(messagesProvider).threads.single.messages, hasLength(1));
+        container.read(messagesProvider).threads.single.messages, hasLength(2));
     expect(
         await container
             .read(messagesProvider.notifier)
             .sendReply(recipientAddress: '+60123', body: 'Now send'),
         isTrue);
+  });
+
+  test('pauses missing body downloads when the sync budget expires', () async {
+    final backend = FakeMap()..removedTransfer = true;
+    backend.inbox.add(const BlueZObexMessageProps(
+        objectPath: '/inbox/old',
+        folder: 'inbox',
+        senderAddress: '1234',
+        timestamp: '20200101T010000'));
+    final container = ProviderContainer(overrides: [
+      bluetoothProvider.overrideWith(FakeBluetooth.new),
+      messagesProvider
+          .overrideWith(() => MessageNotifier(bodySyncBudget: Duration.zero)),
+      mapObexBackendFactoryProvider.overrideWithValue(() => backend),
+      messageStoreProvider.overrideWithValue(null),
+    ]);
+    addTearDown(container.dispose);
+    container.read(messagesProvider);
+    (container.read(bluetoothProvider.notifier) as FakeBluetooth)
+        .publish(BluetoothState(devices: [
+      BlueZDevice.internal(
+          Object(),
+          const BlueZDeviceProps(
+              objectPath: '/device',
+              address: 'AA:BB',
+              paired: true,
+              connected: true,
+              uuids: [bluetoothMapMessageAccessServerUuid]))
+    ]));
+    await waitForMap(container, backend);
+    final state = container.read(messagesProvider);
+    expect(state.totalCount, 1);
+    expect(state.syncing, isFalse);
+    expect(state.error, contains('Download paused'));
+    expect(backend.downloads, isEmpty);
+    expect(state.threads.single.messages.single.body, isNull);
   });
 
   test('connects, groups, fetches, marks read, sends and deletes', () async {
@@ -308,10 +341,10 @@ void main() {
   });
 
   test(
-      'loads every page and accepts completed transfer properties without polling a removed object',
+      'requests one bounded listing per folder and accepts completed transfer properties',
       () async {
     final backend = FakeMap()..removedTransfer = true;
-    for (var index = 0; index < 201; index++) {
+    for (var index = 0; index < 75; index++) {
       backend.inbox.add(BlueZObexMessageProps(
           objectPath: '/message$index',
           folder: 'inbox',
@@ -338,17 +371,21 @@ void main() {
         .publish(BluetoothState(devices: [device]));
     final finished = Completer<void>();
     final subscription = container.listen(messagesProvider, (previous, next) {
-      if (!next.syncing && next.loadedCount == 201 && !finished.isCompleted) {
+      if (!next.syncing && next.loadedCount == 75 && !finished.isCompleted) {
         finished.complete();
       }
     }, fireImmediately: true);
     await finished.future.timeout(const Duration(seconds: 5));
     subscription.close();
-    expect(backend.offsets, contains(200));
-    expect(backend.downloads, hasLength(201));
+    expect(backend.offsets, [0, 0]);
+    expect(
+        backend.filtersSeen
+            .every((filter) => filter['MaxCount'] == maxMessagesPerFolder),
+        isTrue);
+    expect(backend.downloads, hasLength(75));
     expect(container.read(messagesProvider).threads.single.messages,
-        hasLength(201));
-    expect(container.read(messagesProvider).loadedCount, 201);
+        hasLength(75));
+    expect(container.read(messagesProvider).loadedCount, 75);
   });
 
   for (final status in ['error', 'complete']) {

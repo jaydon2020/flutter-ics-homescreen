@@ -61,16 +61,14 @@ class MessageStore {
       throw const FormatException('Message cache does not match the phone');
     }
     final stored = (value['messages'] as List)
-        .take(maxMessagesPerFolder * 2)
         .map((item) =>
             MessageItem.fromJson(Map<String, dynamic>.from(item as Map)))
         .toList();
-    final now = DateTime.now();
+    final limited = _latest(stored);
     var bodyBytes = 0;
-    var trimmed = stored.length != (value['messages'] as List).length;
+    var trimmed = limited.length != stored.length;
     final recent = <MessageItem>[];
-    for (final item in stored
-        .where((item) => !item.isLocal && messageInHistory(item, now))) {
+    for (final item in limited) {
       final size = item.body == null ? 0 : utf8.encode(item.body!).length;
       if (size > maxMessageBytes || bodyBytes + size > maxMessageBodyBytes) {
         recent.add(MessageItem(props: item.props));
@@ -90,15 +88,26 @@ class MessageStore {
     return task;
   }
 
+  List<MessageItem> _latest(List<MessageItem> items) {
+    final sorted = items
+        .where((item) => !item.isLocal && !item.props.deleted)
+        .toList()
+      ..sort((a, b) => b.time.compareTo(a.time));
+    var inbox = 0, sent = 0;
+    return [
+      for (final item in sorted)
+        if (item.outgoing
+            ? sent++ < maxMessagesPerFolder
+            : inbox++ < maxMessagesPerFolder)
+          item
+    ];
+  }
+
   Future<void> save(String address, List<MessageItem> messages) {
-    final now = DateTime.now();
     final source = jsonEncode({
       'version': 1,
       'address': address.toUpperCase(),
-      'messages': messages
-          .where((item) => !item.isLocal && messageInHistory(item, now))
-          .map((item) => item.toJson())
-          .toList()
+      'messages': _latest(messages).map((item) => item.toJson()).toList()
     });
     if (utf8.encode(source).length > maxMessageCacheBytes) {
       return Future.error(const FormatException(

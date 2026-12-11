@@ -17,14 +17,9 @@ import 'package:flutter_ics_homescreen/data/services/phone_data_limits.dart';
 final messageStoreProvider =
     Provider<MessageStore?>((ref) => MessageStore.forCurrentUser());
 
-String _mapDate(DateTime date) => date
-    .toIso8601String()
-    .split('.')
-    .first
-    .replaceAll('-', '')
-    .replaceAll(':', '');
-
 class MessageNotifier extends Notifier<MessagesState> {
+  MessageNotifier({this.bodySyncBudget = maxMessageSyncTime});
+  final Duration bodySyncBudget;
   MapObexBackend? _backend;
   Directory? _temp;
   StreamSubscription<BlueZObexEvent>? _events;
@@ -276,36 +271,21 @@ class MessageNotifier extends Notifier<MessagesState> {
     }
   }
 
-  Future<List<BlueZObexMessageProps>> _listAll(MapObexBackend backend,
-      String folder, int generation, DateTime now) async {
-    const pageSize = 200;
-    final messages = <String, BlueZObexMessageProps>{};
-    final seen = <String>{};
-    for (var offset = 0; offset < maxMessagesPerFolder; offset += pageSize) {
-      final count = (maxMessagesPerFolder - offset).clamp(1, pageSize);
-      _check(generation, backend);
-      final page = await backend.listMessages(folder, filters: {
-        'Offset': offset,
-        'MaxCount': count,
-        'SubjectLength': 128,
-        'PeriodBegin': _mapDate(messageHistoryStart(now)),
-        'PeriodEnd': _mapDate(now),
-      }).timeout(const Duration(seconds: 30));
-      _check(generation, backend);
-      final previousLength = seen.length;
-      for (final props in page.take(count)) {
-        seen.add(props.objectPath);
-        if (messageInHistory(MessageItem(props: props), now)) {
-          messages[props.objectPath] = props;
-        }
-      }
-      if (page.length < count) return messages.values.toList();
-      if (seen.length == previousLength) {
-        throw StateError('Phone ignored message pagination');
-      }
-    }
-    _listingLimited = true;
-    return messages.values.toList();
+  Future<List<BlueZObexMessageProps>> _listLatest(
+      MapObexBackend backend, String folder, int generation) async {
+    _check(generation, backend);
+    // MAP listings are newest first; a single bounded request avoids scanning history.
+    final page = await backend.listMessages(folder, filters: {
+      'Offset': 0,
+      'MaxCount': maxMessagesPerFolder,
+      'SubjectLength': 128,
+    }).timeout(const Duration(seconds: 30));
+    _check(generation, backend);
+    _listingLimited |= page.length >= maxMessagesPerFolder;
+    return {
+      for (final props in page.take(maxMessagesPerFolder))
+        props.objectPath: props
+    }.values.toList();
   }
 
   Future<void> refresh() {
@@ -321,10 +301,11 @@ class MessageNotifier extends Notifier<MessagesState> {
           await backend.updateInbox().timeout(const Duration(seconds: 10));
         } catch (_) {/* Optional MAP operation. */}
         _check(generation, backend);
-        await backend.setFolder('/telecom/msg');
-        final now = DateTime.now();
-        final inbox = await _listAll(backend, 'inbox', generation, now);
-        final sent = await _listAll(backend, 'sent', generation, now);
+        await backend
+            .setFolder('/telecom/msg')
+            .timeout(const Duration(seconds: 10));
+        final inbox = await _listLatest(backend, 'inbox', generation);
+        final sent = await _listLatest(backend, 'sent', generation);
         _check(generation, backend);
         final old = {for (final item in _items) item.cacheKey: item};
         final items = [
@@ -333,7 +314,7 @@ class MessageNotifier extends Notifier<MessagesState> {
               MessageItem(
                   props: props,
                   body: old[MessageItem(props: props).cacheKey]?.body)
-        ];
+        ]..sort((a, b) => b.time.compareTo(a.time));
         _remotePaths
           ..clear()
           ..addAll(items.map((item) => item.props.objectPath));
@@ -350,6 +331,8 @@ class MessageNotifier extends Notifier<MessagesState> {
                 size +
                 (item.body == null ? 0 : utf8.encode(item.body!).length));
         var bodyLimited = false;
+        var timeLimited = false;
+        final deadline = DateTime.now().add(bodySyncBudget);
         final updates = <String, String>{};
         Future<void> publishBodies() async {
           if (updates.isEmpty) return;
@@ -367,6 +350,10 @@ class MessageNotifier extends Notifier<MessagesState> {
 
         for (final item in items.where((item) => item.body == null)) {
           _check(generation, backend);
+          if (!DateTime.now().isBefore(deadline)) {
+            timeLimited = true;
+            break;
+          }
           if (bodyBytes >= maxMessageBodyBytes) {
             bodyLimited = true;
             break;
@@ -376,8 +363,9 @@ class MessageNotifier extends Notifier<MessagesState> {
             continue;
           }
           try {
-            final body =
-                await _readBody(backend, item.props.objectPath, generation);
+            final body = await _readBody(
+                backend, item.props.objectPath, generation,
+                deadline: deadline);
             _check(generation, backend);
             final size = utf8.encode(body).length;
             if (bodyBytes + size > maxMessageBodyBytes) {
@@ -390,6 +378,10 @@ class MessageNotifier extends Notifier<MessagesState> {
             if (downloaded % 20 == 0) await publishBodies();
           } catch (error) {
             _check(generation, backend);
+            if (!DateTime.now().isBefore(deadline)) {
+              timeLimited = true;
+              break;
+            }
             failures++;
             debugPrint(
                 'MAP: Could not download ${item.props.objectPath}: $error');
@@ -397,11 +389,13 @@ class MessageNotifier extends Notifier<MessagesState> {
         }
         await publishBodies();
         _check(generation, backend);
-        if (failures > 0 || _listingLimited || bodyLimited) {
+        if (failures > 0 || _listingLimited || bodyLimited || timeLimited) {
           state = state.copyWith(
               error:
                   '${_listingLimited || bodyLimited ? 'Message limit reached: showing up to $maxMessagesPerFolder messages per folder and 8 MiB of text. ' : ''}'
-                  '$failures messages could not be downloaded (maximum 1 MiB per message). Saved messages are available; tap Refresh to retry.');
+                  '${timeLimited ? 'Download paused to keep sync responsive. ' : ''}'
+                  '${failures > 0 ? '$failures messages could not be downloaded (maximum 1 MiB per message). ' : ''}'
+                  'Downloaded messages are available. Refresh retries missing bodies within this limit.');
         }
       } catch (error) {
         _report(
@@ -510,13 +504,24 @@ class MessageNotifier extends Notifier<MessagesState> {
     }
   }
 
-  Future<String> _readBody(
-      MapObexBackend backend, String path, int generation) async {
+  Future<String> _readBody(MapObexBackend backend, String path, int generation,
+      {DateTime? deadline}) async {
     final temp = _temp!;
     final file = File('${temp.path}/message-${_fileNumber++}.bmsg');
     try {
-      await _transfer(
-          backend, () => backend.getMessage(path, file.path), generation);
+      await _transfer(backend, () async {
+        final result = await backend.getMessage(path, file.path);
+        // A timed-out method can still complete later; clean up its transfer too.
+        if (deadline != null && !DateTime.now().isBefore(deadline)) {
+          try {
+            await backend
+                .cancelTransfer(result.transferPath)
+                .timeout(const Duration(seconds: 5));
+          } catch (_) {/* The transfer may already be gone. */}
+          await _removeTemporaryFile(file);
+        }
+        return result;
+      }, generation, deadline: deadline);
       _check(generation, backend);
       final source = await readBoundedText(file, maxMessageBytes);
       return (await compute(BMessageCodec.parse, source)).body;
@@ -535,7 +540,17 @@ class MessageNotifier extends Notifier<MessagesState> {
 
   /// Subscribe before starting; obexd can finish and remove a transfer before the method returns.
   Future<void> _transfer(MapObexBackend backend,
-      Future<BlueZObexTransferResult> Function() start, int generation) async {
+      Future<BlueZObexTransferResult> Function() start, int generation,
+      {DateTime? deadline}) async {
+    Duration remaining(Duration maximum) {
+      if (deadline == null) return maximum;
+      final left = deadline.difference(DateTime.now());
+      if (left <= Duration.zero) {
+        throw TimeoutException('Message sync time limit reached');
+      }
+      return left < maximum ? left : maximum;
+    }
+
     final statuses = <String, String>{};
     final oversized = <String>{};
     void record(String path, String status) {
@@ -562,14 +577,16 @@ class MessageNotifier extends Notifier<MessagesState> {
     }, onError: (Object _) {});
     String? path;
     try {
-      final result = await start().timeout(const Duration(seconds: 30));
+      final startLimit = remaining(const Duration(seconds: 30));
+      final result = await start().timeout(startLimit);
       path = result.transferPath;
       if (path.isEmpty) throw StateError('Transfer did not start');
       for (final property in result.properties) {
         if (property.key == 'Status') record(path, property.value);
       }
-      final deadline = DateTime.now().add(const Duration(seconds: 60));
-      while (DateTime.now().isBefore(deadline)) {
+      final completionDeadline =
+          deadline ?? DateTime.now().add(const Duration(seconds: 60));
+      while (DateTime.now().isBefore(completionDeadline)) {
         _check(generation, backend);
         if (oversized.contains(path)) {
           throw const FormatException('Message exceeds the 1 MiB size limit');
@@ -582,7 +599,7 @@ class MessageNotifier extends Notifier<MessagesState> {
         try {
           final props = await backend
               .transferProperties(path)
-              .timeout(const Duration(seconds: 5));
+              .timeout(remaining(const Duration(seconds: 5)));
           record(path, props.status);
           if (props.size > maxMessageBytes ||
               props.transferred > maxMessageBytes) {
@@ -601,7 +618,9 @@ class MessageNotifier extends Notifier<MessagesState> {
     } catch (_) {
       if (path != null && _current(generation, backend)) {
         try {
-          await backend.cancelTransfer(path);
+          await backend
+              .cancelTransfer(path)
+              .timeout(const Duration(seconds: 5));
         } catch (_) {/* It may already be removed. */}
       }
       rethrow;
@@ -699,7 +718,9 @@ class MessageNotifier extends Notifier<MessagesState> {
             body: body,
             type: messageType ?? 'SMS_GSM'));
         _check(generation, backend);
-        await backend.setFolder('/telecom/msg');
+        await backend
+            .setFolder('/telecom/msg')
+            .timeout(const Duration(seconds: 10));
         await _transfer(
             backend,
             () => backend.pushMessage(file.path, 'outbox',

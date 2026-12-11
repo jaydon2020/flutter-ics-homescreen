@@ -56,7 +56,7 @@ void main() {
           totalCount: 500,
           loadedCount: 200,
           error:
-              'Message limit reached: showing up to 500 messages per folder and 8 MiB of text. 20 messages could not be downloaded (maximum 1 MiB per message). Saved messages are available; tap Refresh to retry.');
+              'Message limit reached: showing up to 100 messages per folder and 8 MiB of text. 20 messages could not be downloaded (maximum 1 MiB per message). Saved messages are available; tap Refresh to retry.');
       final container = ProviderContainer(
           overrides: [messagesProvider.overrideWith(() => _Messages(initial))]);
       addTearDown(container.dispose);
