@@ -23,7 +23,7 @@ void main() {
     await gesture.up();
     await tester.pump(const Duration(milliseconds: 500));
   });
-  group('VirtualKeyboard', () {
+  group(VirtualKeyboard, () {
     testWidgets('action keys can be identified and activated with semantics',
         (tester) async {
       final actions = <VirtualKeyboardKeyAction?>[];

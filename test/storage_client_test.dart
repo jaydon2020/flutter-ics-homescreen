@@ -7,6 +7,7 @@ import 'package:flutter_ics_homescreen/data/data_providers/storage_client.dart';
 import 'helpers/storage_fixture.dart';
 
 void main() {
+  group(StorageClient, () {
   late StorageClient storageClient;
   late StorageFixture fixture;
 
@@ -600,5 +601,6 @@ void main() {
       'Vehicle.Infotainment.Radio.Volume'
     ]);
     await storageClient.destroyDB();
+  });
   });
 }

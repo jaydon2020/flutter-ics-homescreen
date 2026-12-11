@@ -49,7 +49,7 @@ class _Clock extends Fake implements Stopwatch {
 }
 
 void main() {
-  group('ObexTransfer', () {
+  group(ObexTransfer, () {
     late _Transport backend;
     setUp(() {
       backend = _Transport();

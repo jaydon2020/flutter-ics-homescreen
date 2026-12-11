@@ -7,6 +7,7 @@ import 'package:flutter_ics_homescreen/data/data_providers/storage_client.dart';
 import 'helpers/storage_fixture.dart';
 
 void main() {
+  group('Storage units and users', () {
   late StorageClient storageClient;
   late StorageFixture fixture;
   late ProviderContainer container;
@@ -285,5 +286,6 @@ void main() {
     expect(readResponse.result, 'PSI');
 
     await storageClient.destroyDB();
+  });
   });
 }

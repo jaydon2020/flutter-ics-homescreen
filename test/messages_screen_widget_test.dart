@@ -184,7 +184,7 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('opens a thread, types through VirtualKeyboard, and sends',
+  testWidgets('opens a thread, types through $VirtualKeyboard, and sends',
       (tester) async {
     final container = ProviderContainer(
         overrides: [messagesProvider.overrideWith(FakeMessages.new)]);
