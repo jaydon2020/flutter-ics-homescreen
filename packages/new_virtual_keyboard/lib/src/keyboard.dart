@@ -12,7 +12,7 @@ class VirtualKeyboard extends StatefulWidget {
   final VirtualKeyboardType type;
 
   /// Callback for Key press event. Called with pressed `Key` object.
-  final Function onKeyPress;
+  final ValueChanged<VirtualKeyboardKey> onKeyPress;
 
   /// Virtual keyboard height. Default is 300
   final double height;
@@ -98,6 +98,12 @@ class _VirtualKeyboardState extends State<VirtualKeyboard> {
     super.dispose();
   }
 
+  double get _rowHeight =>
+      widget.height /
+      (widget.type == VirtualKeyboardType.Numeric
+          ? _keyRowsNumeric.length
+          : _keyRows.length);
+
   /// Creates default UI element for keyboard Key.
   Widget _keyboardDefaultKey(VirtualKeyboardKey key) {
     return Expanded(
@@ -106,7 +112,7 @@ class _VirtualKeyboardState extends State<VirtualKeyboard> {
         widget.onKeyPress(key);
       },
       child: Container(
-        height: widget.height / _keyRows.length,
+        height: _rowHeight,
         child: Center(
             child: Text(
           widget.alwaysCaps
@@ -181,7 +187,7 @@ class _VirtualKeyboardState extends State<VirtualKeyboard> {
         },
         child: Container(
           alignment: Alignment.center,
-          height: widget.height / _keyRows.length,
+          height: _rowHeight,
           child: actionKey,
         ),
       ),
