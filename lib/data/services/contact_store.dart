@@ -71,7 +71,7 @@ class ContactStore {
     if (!await file.exists()) return {};
     try {
       final source = await cache.read(file, maxContactCacheBytes, 'contacts');
-      final data = await compute(jsonDecode, source) as Map<String, dynamic>;
+      final data = await _decodeJson(source) as Map<String, dynamic>;
       // Preserve the single-phone cache written by earlier releases.
       if (data['address'] is String && data['vcard'] is String) {
         final key = _key(data['address'] as String);
@@ -137,7 +137,6 @@ class ContactStore {
         'revision': revision,
         'listing': listing,
       };
-<<<<<<< HEAD
       final encoded = jsonEncode({'version': 2, 'phones': phones});
       if (utf8.encode(encoded).length > maxContactCacheBytes) {
         throw const FormatException(
@@ -147,21 +146,6 @@ class ContactStore {
     });
     _writes = write.then((_) {}, onError: (Object _, StackTrace __) {});
     return write;
-=======
-
-  Future<CachedPhonebook?> _readPhone(String address) async {
-    final source = await readPhoneCache(_file(address), maxContactCacheBytes);
-    if (source == null) return null;
-    final data = await _decodeJson(source);
-    if (data is! Map || data['version'] != 1) {
-      throw const FormatException('Unsupported contact cache format');
-    }
-    final phonebook = _decode(data);
-    if (_key(phonebook.address) != _key(address)) {
-      throw const FormatException('Contact cache does not match the phone');
-    }
-    return phonebook;
->>>>>>> d6a319e (Decouple data services from Flutter SDK and Riverpod providers)
   }
 
   Future<void> remove(String address) {

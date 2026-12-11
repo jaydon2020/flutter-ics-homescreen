@@ -60,17 +60,11 @@ class MessageStore {
 
   Future<List<MessageItem>> load(String address) => _queue(() async {
         final file = _file(address);
-<<<<<<< HEAD
         await cache.cleanInterrupted(file);
         if (!await file.exists()) return <MessageItem>[];
         final source = await cache.read(
             file, maxMessageCacheBytes, 'messages/${file.uri.pathSegments.last}');
-        final decoded = await compute(jsonDecode, source);
-=======
-        final source = await readPhoneCache(file, maxMessageCacheBytes);
-        if (source == null) return <MessageItem>[];
         final decoded = await _decodeJson(source);
->>>>>>> d6a319e (Decouple data services from Flutter SDK and Riverpod providers)
         if (decoded is! Map) {
           throw const FormatException('Message cache is corrupted');
         }
