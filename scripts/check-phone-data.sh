@@ -17,6 +17,8 @@ flutter analyze --no-pub \
   lib/data/services/map_obex_backend.dart \
   lib/data/services/message_store.dart \
   lib/data/services/obex_backend.dart \
+  lib/data/services/obex_session.dart \
+  lib/data/services/obex_transfer.dart \
   lib/data/services/phone_data_limits.dart \
   lib/data/services/phone_parsers.dart \
   lib/presentation/common_widget/agl_text_keyboard.dart \

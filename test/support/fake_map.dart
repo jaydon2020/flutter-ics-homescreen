@@ -89,10 +89,12 @@ class FakeMap implements MapObexBackend {
     await File(targetFile).writeAsString(
         'BEGIN:BMSG\r\nBEGIN:BBODY\r\nBEGIN:MSG\r\nHello from phone\r\nEND:MSG\r\nEND:BBODY\r\nEND:BMSG\r\n');
     if (completeEvent) {
-      controller.add(const BlueZObexEvent(BlueZObexEventType.transfer,
-          BlueZObexTransferProps(objectPath: '/transfer', status: 'complete')));
+      controller.add(const BlueZObexEvent(
+          BlueZObexEventType.transfer,
+          BlueZObexTransferProps(
+              objectPath: '/map/transfer', status: 'complete')));
     }
-    return BlueZObexTransferResult(transferPath: '/transfer', properties: [
+    return BlueZObexTransferResult(transferPath: '/map/transfer', properties: [
       if (removedTransfer && !completeEvent)
         const BlueZObexProperty(key: 'Status', value: 'complete'),
     ]);
@@ -135,16 +137,16 @@ class FakeMap implements MapObexBackend {
       controller.add(BlueZObexEvent(
           BlueZObexEventType.transfer,
           BlueZObexTransferProps(
-              objectPath: '/transfer', status: transferStatus)));
+              objectPath: '/map/transfer', status: transferStatus)));
     }
-    return const BlueZObexTransferResult(transferPath: '/transfer');
+    return const BlueZObexTransferResult(transferPath: '/map/transfer');
   }
 
   @override
   Future<BlueZObexTransferProps> transferProperties(String path) async {
     if (removedTransfer) throw StateError('UnknownObject');
     return BlueZObexTransferProps(
-        objectPath: '/transfer', status: transferStatus);
+        objectPath: '/map/transfer', status: transferStatus);
   }
 
   @override

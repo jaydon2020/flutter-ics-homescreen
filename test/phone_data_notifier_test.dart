@@ -122,7 +122,11 @@ void main() {
     expect(await store.load('AA:AA'), isNull);
     expect((await store.load('BB:BB'))!.contacts.single.name, 'Phone B');
     await container.read(phoneDataProvider.notifier).refreshRecents();
+    await container
+        .read(phoneDataProvider.notifier)
+        .refreshContacts(force: true);
     expect(next.targets, isNotEmpty);
+    expect(next.targets.toSet(), hasLength(next.targets.length));
     for (final target in [...old.targets, ...next.targets]) {
       expect(await File(target).exists(), isFalse);
     }

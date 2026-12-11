@@ -10,6 +10,7 @@ import 'package:flutter_ics_homescreen/data/data_providers/phone_data_notifier.d
 import 'package:flutter_ics_homescreen/data/models/message_models.dart';
 import 'package:flutter_ics_homescreen/data/services/bmessage_codec.dart';
 import 'package:flutter_ics_homescreen/data/services/map_obex_backend.dart';
+import 'package:flutter_ics_homescreen/data/services/obex_transfer.dart';
 import 'package:flutter_ics_homescreen/data/services/message_store.dart';
 import 'package:flutter_ics_homescreen/data/services/encrypted_phone_cache.dart';
 import 'package:flutter_ics_homescreen/data/services/phone_data_limits.dart';
@@ -21,23 +22,22 @@ class MessageNotifier extends Notifier<MessagesState> {
   MessageNotifier({this.bodySyncBudget = maxMessageSyncTime});
   final Duration bodySyncBudget;
   MapObexBackend? _backend;
-  Directory? _temp;
+  Directory? _transferDirectory;
   StreamSubscription<BlueZObexEvent>? _events;
   Timer? _refreshTimer;
-  Future<void> _lifecycle = Future.value();
-  Future<void> _operations = Future.value();
+  Future<void> _connectionQueue = Future.value();
+  Future<void> _operationQueue = Future.value();
   final _remotePaths = <String>{};
-  int _generation = 0;
-  int _fileNumber = 0;
+  int _requestGeneration = 0;
+  int _nextTransferId = 0;
   bool _disposed = false;
-  bool _operating = false;
+  bool _operationRunning = false;
   bool _refreshPending = false;
-  bool _listingLimited = false;
   String? _requestedAddress;
 
   bool _current(int generation, [MapObexBackend? backend]) =>
       !_disposed &&
-      generation == _generation &&
+      generation == _requestGeneration &&
       (backend == null || identical(backend, _backend));
 
   List<MessageItem> get _items =>
@@ -48,10 +48,11 @@ class MessageNotifier extends Notifier<MessagesState> {
     ref.listen(bluetoothProvider, (previous, next) => _syncBluetooth(next));
     ref.onDispose(() {
       _disposed = true;
-      ++_generation;
+      ++_requestGeneration;
       _refreshTimer?.cancel();
-      unawaited(
-          _lifecycle.then((_) => _operations).then((_) => _disposeNative()));
+      unawaited(_connectionQueue
+          .then((_) => _operationQueue)
+          .then((_) => _disposeNative()));
     });
     return const MessagesState();
   }
@@ -82,7 +83,7 @@ class MessageNotifier extends Notifier<MessagesState> {
   }
 
   Future<void> _connect(String address, String name) async {
-    final generation = ++_generation;
+    final generation = ++_requestGeneration;
     _requestedAddress = address;
     _refreshPending = false;
     _refreshTimer?.cancel();
@@ -92,7 +93,7 @@ class MessageNotifier extends Notifier<MessagesState> {
         deviceAddress: address,
         deviceName: name,
         loading: true);
-    final task = _lifecycle.then((_) async {
+    final task = _connectionQueue.then((_) async {
       await _disposeNative();
       if (!_current(generation)) return;
       try {
@@ -110,7 +111,7 @@ class MessageNotifier extends Notifier<MessagesState> {
       try {
         final backend = ref.read(mapObexBackendFactoryProvider)();
         _backend = backend;
-        _temp = await Directory.systemTemp.createTemp('agl-map-');
+        _transferDirectory = await Directory.systemTemp.createTemp('agl-map-');
         if (!_current(generation, backend)) return;
         await backend.open(address).timeout(const Duration(seconds: 15));
         if (!_current(generation, backend)) return;
@@ -131,7 +132,7 @@ class MessageNotifier extends Notifier<MessagesState> {
                   'org.bluez.obex.Message1';
           if (event.type == BlueZObexEventType.message || added || removed) {
             _refreshPending = true;
-            if (!_operating) _scheduleRefresh(generation, backend);
+            if (!_operationRunning) _scheduleRefresh(generation, backend);
           }
         }, onError: (Object error) {
           _report(
@@ -155,7 +156,7 @@ class MessageNotifier extends Notifier<MessagesState> {
             error);
       }
     });
-    _lifecycle = task.then((_) {}, onError: (Object _, StackTrace __) {});
+    _connectionQueue = task.then((_) {}, onError: (Object _, StackTrace __) {});
     await task;
     if (_current(generation) &&
         state.status == MessagesConnectionStatus.connected) {
@@ -164,25 +165,25 @@ class MessageNotifier extends Notifier<MessagesState> {
   }
 
   Future<void> _disconnect() async {
-    ++_generation;
+    ++_requestGeneration;
     _requestedAddress = null;
     _refreshPending = false;
     _remotePaths.clear();
     _refreshTimer?.cancel();
     state = const MessagesState();
-    final operations = _operations;
+    final operations = _operationQueue;
     final task =
-        _lifecycle.then((_) => operations).then((_) => _disposeNative());
-    _lifecycle = task.then((_) {}, onError: (Object _, StackTrace __) {});
+        _connectionQueue.then((_) => operations).then((_) => _disposeNative());
+    _connectionQueue = task.then((_) {}, onError: (Object _, StackTrace __) {});
     await task;
   }
 
   Future<void> _handleServiceLoss() async {
-    final generation = _generation;
+    final generation = _requestGeneration;
     final saved = state;
     await _disconnect();
     if (!_disposed &&
-        _generation == generation + 1 &&
+        _requestGeneration == generation + 1 &&
         _requestedAddress == null) {
       state = saved.copyWith(
           status: MessagesConnectionStatus.error,
@@ -196,10 +197,10 @@ class MessageNotifier extends Notifier<MessagesState> {
   Future<void> _disposeNative() async {
     final events = _events;
     final backend = _backend;
-    final temp = _temp;
+    final temp = _transferDirectory;
     _events = null;
     _backend = null;
-    _temp = null;
+    _transferDirectory = null;
     await events?.cancel();
     try {
       await backend?.close();
@@ -216,29 +217,31 @@ class MessageNotifier extends Notifier<MessagesState> {
   }
 
   Future<void> _queue(Future<void> Function(int, MapObexBackend) operation) {
-    final generation = _generation;
+    final generation = _requestGeneration;
     final backend = _backend;
     if (backend == null) return Future.value();
-    final task = _operations.then((_) async {
+    final task = _operationQueue.then((_) async {
       if (!_current(generation, backend)) return;
-      _operating = true;
+      _operationRunning = true;
       try {
         await operation(generation, backend);
       } finally {
-        _operating = false;
+        _operationRunning = false;
         if (_current(generation, backend) && _refreshPending) {
           _scheduleRefresh(generation, backend);
         }
       }
     });
-    _operations = task.then((_) {}, onError: (Object _, StackTrace __) {});
+    _operationQueue = task.then((_) {}, onError: (Object _, StackTrace __) {});
     return task;
   }
 
   void _scheduleRefresh(int generation, MapObexBackend backend) {
     _refreshTimer?.cancel();
     _refreshTimer = Timer(const Duration(milliseconds: 500), () {
-      if (_current(generation, backend) && !_operating && !state.syncing) {
+      if (_current(generation, backend) &&
+          !_operationRunning &&
+          !state.syncing) {
         unawaited(refresh());
       }
     });
@@ -281,7 +284,6 @@ class MessageNotifier extends Notifier<MessagesState> {
       'SubjectLength': 128,
     }).timeout(const Duration(seconds: 30));
     _check(generation, backend);
-    _listingLimited |= page.length >= maxMessagesPerFolder;
     return {
       for (final props in page.take(maxMessagesPerFolder))
         props.objectPath: props
@@ -294,7 +296,6 @@ class MessageNotifier extends Notifier<MessagesState> {
     }
     state = state.copyWith(syncing: true, clearError: true);
     _refreshPending = false;
-    _listingLimited = false;
     return _queue((generation, backend) async {
       try {
         try {
@@ -306,6 +307,8 @@ class MessageNotifier extends Notifier<MessagesState> {
             .timeout(const Duration(seconds: 10));
         final inbox = await _listLatest(backend, 'inbox', generation);
         final sent = await _listLatest(backend, 'sent', generation);
+        final listingLimited = inbox.length >= maxMessagesPerFolder ||
+            sent.length >= maxMessagesPerFolder;
         _check(generation, backend);
         final old = {for (final item in _items) item.cacheKey: item};
         final items = [
@@ -389,10 +392,10 @@ class MessageNotifier extends Notifier<MessagesState> {
         }
         await publishBodies();
         _check(generation, backend);
-        if (failures > 0 || _listingLimited || bodyLimited || timeLimited) {
+        if (failures > 0 || listingLimited || bodyLimited || timeLimited) {
           state = state.copyWith(
               error:
-                  '${_listingLimited || bodyLimited ? 'Message limit reached: showing up to $maxMessagesPerFolder messages per folder and 8 MiB of text. ' : ''}'
+                  '${listingLimited || bodyLimited ? 'Message limit reached: showing up to $maxMessagesPerFolder messages per folder and 8 MiB of text. ' : ''}'
                   '${timeLimited ? 'Download paused to keep sync responsive. ' : ''}'
                   '${failures > 0 ? '$failures messages could not be downloaded (maximum 1 MiB per message). ' : ''}'
                   'Downloaded messages are available. Refresh retries missing bodies within this limit.');
@@ -490,7 +493,7 @@ class MessageNotifier extends Notifier<MessagesState> {
 
   Future<void> selectThread(String threadId) async {
     state = state.copyWith(selectedThreadId: threadId, clearError: true);
-    final generation = _generation;
+    final generation = _requestGeneration;
     final thread = state.selectedThread;
     if (thread == null) return;
     for (final item in thread.messages) {
@@ -506,22 +509,12 @@ class MessageNotifier extends Notifier<MessagesState> {
 
   Future<String> _readBody(MapObexBackend backend, String path, int generation,
       {DateTime? deadline}) async {
-    final temp = _temp!;
-    final file = File('${temp.path}/message-${_fileNumber++}.bmsg');
+    final temp = _transferDirectory!;
+    final file = File('${temp.path}/message-${_nextTransferId++}.bmsg');
     try {
-      await _transfer(backend, () async {
-        final result = await backend.getMessage(path, file.path);
-        // A timed-out method can still complete later; clean up its transfer too.
-        if (deadline != null && !DateTime.now().isBefore(deadline)) {
-          try {
-            await backend
-                .cancelTransfer(result.transferPath)
-                .timeout(const Duration(seconds: 5));
-          } catch (_) {/* The transfer may already be gone. */}
-          await _removeTemporaryFile(file);
-        }
-        return result;
-      }, generation, deadline: deadline);
+      await _transfer(
+          backend, () => backend.getMessage(path, file.path), generation,
+          deadline: deadline, onAbandoned: () => _removeTemporaryFile(file));
       _check(generation, backend);
       final source = await readBoundedText(file, maxMessageBytes);
       return (await compute(BMessageCodec.parse, source)).body;
@@ -538,96 +531,17 @@ class MessageNotifier extends Notifier<MessagesState> {
     }
   }
 
-  /// Subscribe before starting; obexd can finish and remove a transfer before the method returns.
   Future<void> _transfer(MapObexBackend backend,
-      Future<BlueZObexTransferResult> Function() start, int generation,
-      {DateTime? deadline}) async {
-    Duration remaining(Duration maximum) {
-      if (deadline == null) return maximum;
-      final left = deadline.difference(DateTime.now());
-      if (left <= Duration.zero) {
-        throw TimeoutException('Message sync time limit reached');
-      }
-      return left < maximum ? left : maximum;
-    }
-
-    final statuses = <String, String>{};
-    final oversized = <String>{};
-    void record(String path, String status) {
-      if (status.isEmpty) return;
-      final previous = statuses[path];
-      if (previous == 'complete' ||
-          previous == 'error' ||
-          previous == 'failed' ||
-          previous == 'cancelled') {
-        return;
-      }
-      statuses[path] = status;
-    }
-
-    final subscription = backend.events.listen((event) {
-      if (event.payload is BlueZObexTransferProps) {
-        final props = event.payload! as BlueZObexTransferProps;
-        record(props.objectPath, props.status);
-        if (props.size > maxMessageBytes ||
-            props.transferred > maxMessageBytes) {
-          oversized.add(props.objectPath);
-        }
-      }
-    }, onError: (Object _) {});
-    String? path;
-    try {
-      final startLimit = remaining(const Duration(seconds: 30));
-      final result = await start().timeout(startLimit);
-      path = result.transferPath;
-      if (path.isEmpty) throw StateError('Transfer did not start');
-      for (final property in result.properties) {
-        if (property.key == 'Status') record(path, property.value);
-      }
-      final completionDeadline =
-          deadline ?? DateTime.now().add(const Duration(seconds: 60));
-      while (DateTime.now().isBefore(completionDeadline)) {
-        _check(generation, backend);
-        if (oversized.contains(path)) {
-          throw const FormatException('Message exceeds the 1 MiB size limit');
-        }
-        final status = statuses[path];
-        if (status == 'complete') return;
-        if (status == 'error' || status == 'failed' || status == 'cancelled') {
-          throw StateError('Transfer failed');
-        }
-        try {
-          final props = await backend
-              .transferProperties(path)
-              .timeout(remaining(const Duration(seconds: 5)));
-          record(path, props.status);
-          if (props.size > maxMessageBytes ||
-              props.transferred > maxMessageBytes) {
-            throw const FormatException('Message exceeds the 1 MiB size limit');
-          }
-        } catch (_) {
-          // Allow already queued completion events to arrive before declaring failure.
-          await Future<void>.delayed(const Duration(milliseconds: 100));
-          if (statuses[path] == 'complete') return;
-          rethrow;
-        }
-        if (statuses[path] == 'complete') return;
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-      }
-      throw TimeoutException('Transfer completion was not confirmed');
-    } catch (_) {
-      if (path != null && _current(generation, backend)) {
-        try {
-          await backend
-              .cancelTransfer(path)
-              .timeout(const Duration(seconds: 5));
-        } catch (_) {/* It may already be removed. */}
-      }
-      rethrow;
-    } finally {
-      await subscription.cancel();
-    }
-  }
+          Future<BlueZObexTransferResult> Function() start, int generation,
+          {DateTime? deadline, Future<void> Function()? onAbandoned}) =>
+      ObexTransfer(
+              backend: backend,
+              isCurrent: () => _current(generation, backend),
+              maxBytes: maxMessageBytes,
+              maximumDuration: const Duration(seconds: 90),
+              deadline: deadline,
+              onAbandoned: onAbandoned)
+          .run(start);
 
   void _replaceMessage(String path, MessageItem Function(MessageItem) update) =>
       state = state.copyWith(
@@ -709,9 +623,10 @@ class MessageNotifier extends Notifier<MessagesState> {
     }
     state = state.copyWith(sending: true, clearError: true);
     var sent = false;
-    final generation = _generation;
+    final generation = _requestGeneration;
     await _queue((generation, backend) async {
-      final file = File('${_temp!.path}/reply-${_fileNumber++}.bmsg');
+      final file =
+          File('${_transferDirectory!.path}/reply-${_nextTransferId++}.bmsg');
       try {
         await file.writeAsString(BMessageCodec.build(
             recipientAddress: recipientAddress,
