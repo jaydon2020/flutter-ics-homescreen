@@ -408,27 +408,31 @@ class _ContactsViewState extends ConsumerState<_ContactsView> {
         Row(
           children: [
             Expanded(
-              child: TextField(
-                controller: _searchController,
-                readOnly: true,
-                showCursor: true,
-                enableInteractiveSelection: false,
-                onTap: _showSearchKeyboard,
-                style: const TextStyle(color: Colors.white, fontSize: 18),
-                decoration: InputDecoration(
-                  hintText: 'Search contacts',
-                  hintStyle: const TextStyle(
-                    color: AGLDemoColors.periwinkleColor,
-                  ),
-                  prefixIcon: const Icon(
-                    Icons.search_rounded,
-                    color: AGLDemoColors.jordyBlueColor,
-                  ),
-                  filled: true,
-                  fillColor: AGLDemoColors.gradientBackgroundDarkColor,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(20),
-                    borderSide: BorderSide.none,
+              child: Semantics(
+                label: 'Search contacts',
+                child: TextField(
+                  controller: _searchController,
+                  keyboardType: TextInputType.none,
+                  showCursor: true,
+                  enableInteractiveSelection: false,
+                  onTap: _showSearchKeyboard,
+                  onChanged: widget.onQueryChanged,
+                  style: const TextStyle(color: Colors.white, fontSize: 18),
+                  decoration: InputDecoration(
+                    hintText: 'Search contacts',
+                    hintStyle: const TextStyle(
+                      color: AGLDemoColors.periwinkleColor,
+                    ),
+                    prefixIcon: const Icon(
+                      Icons.search_rounded,
+                      color: AGLDemoColors.jordyBlueColor,
+                    ),
+                    filled: true,
+                    fillColor: AGLDemoColors.gradientBackgroundDarkColor,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      borderSide: BorderSide.none,
+                    ),
                   ),
                 ),
               ),

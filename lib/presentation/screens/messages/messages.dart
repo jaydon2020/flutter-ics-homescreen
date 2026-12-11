@@ -548,28 +548,38 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
             style: TextStyle(color: Colors.orangeAccent, fontSize: 20)),
       Row(children: [
         Expanded(
-          child: InkWell(
-              onTap: thread.address.isEmpty
-                  ? null
-                  : () => _setKeyboardOpen(true),
-              child: Container(
-                  padding: const EdgeInsets.all(18),
-                  constraints: const BoxConstraints(minHeight: 70),
-                  decoration: BoxDecoration(
-                      color: AGLDemoColors.resolutionBlueColor,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: AGLDemoColors.periwinkleColor)),
-                  child: Text(
-                      _draft.text.isEmpty
-                          ? 'Tap to type a reply...'
-                          : '${_draft.text}${_keyboardOpen ? '│' : ''}',
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          color: _draft.text.isEmpty
-                              ? AGLDemoColors.periwinkleColor
-                              : Colors.white,
-                          fontSize: 23)))),
+          child: Semantics(
+            textField: true,
+            enabled: thread.address.isNotEmpty,
+            label: 'Reply message',
+            value: _draft.text,
+            hint: 'Tap to type a reply',
+            child: InkWell(
+                onTap: thread.address.isEmpty
+                    ? null
+                    : () => _setKeyboardOpen(true),
+                child: ExcludeSemantics(
+                  child: Container(
+                      padding: const EdgeInsets.all(18),
+                      constraints: const BoxConstraints(minHeight: 70),
+                      decoration: BoxDecoration(
+                          color: AGLDemoColors.resolutionBlueColor,
+                          borderRadius: BorderRadius.circular(16),
+                          border:
+                              Border.all(color: AGLDemoColors.periwinkleColor)),
+                      child: Text(
+                          _draft.text.isEmpty
+                              ? 'Tap to type a reply...'
+                              : '${_draft.text}${_keyboardOpen ? '│' : ''}',
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: _draft.text.isEmpty
+                                  ? AGLDemoColors.periwinkleColor
+                                  : Colors.white,
+                              fontSize: 23))),
+                )),
+          ),
         ),
         IconButton(
             tooltip: 'Clear reply',
@@ -577,7 +587,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                 _draft.text.isEmpty ? null : () => setState(_draft.clear),
             icon: const Icon(Icons.clear, color: Colors.white, size: 30)),
         IconButton(
-            tooltip: 'Send reply',
+            tooltip: state.sending ? 'Sending reply' : 'Send reply',
             onPressed: _draft.text.trim().isEmpty ||
                     state.sending ||
                     thread.address.isEmpty
@@ -585,7 +595,12 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                 : _send,
             icon: state.sending
                 ? const SizedBox(
-                    width: 28, height: 28, child: CircularProgressIndicator())
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(
+                      semanticsLabel: 'Sending reply',
+                    ),
+                  )
                 : const Icon(Icons.send, color: Colors.greenAccent, size: 34)),
       ]),
       if (_keyboardOpen)
