@@ -107,25 +107,29 @@ class _VirtualKeyboardState extends State<VirtualKeyboard> {
   /// Creates default UI element for keyboard Key.
   Widget _keyboardDefaultKey(VirtualKeyboardKey key) {
     return Expanded(
+      child: Semantics(
+        button: true,
         child: InkWell(
-      onTap: () {
-        widget.onKeyPress(key);
-      },
-      child: Container(
-        height: _rowHeight,
-        child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              widget.alwaysCaps
-                  ? key.capsText!
-                  : (isShiftEnabled ? key.capsText! : key.text!),
-              style: textStyle,
+          onTap: () {
+            widget.onKeyPress(key);
+          },
+          child: Container(
+            height: _rowHeight,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  widget.alwaysCaps
+                      ? key.capsText!
+                      : (isShiftEnabled ? key.capsText! : key.text!),
+                  style: textStyle,
+                ),
+              ),
             ),
           ),
         ),
       ),
-    ));
+    );
   }
 
   /// Creates default UI element for keyboard Action Key.
@@ -176,23 +180,34 @@ class _VirtualKeyboardState extends State<VirtualKeyboard> {
         break;
     }
 
+    final isShift = key.action == VirtualKeyboardKeyAction.Shift;
     return Expanded(
-      child: InkWell(
-        onTap: () {
-          if (key.action == VirtualKeyboardKeyAction.Shift) {
-            if (!widget.alwaysCaps) {
-              setState(() {
-                isShiftEnabled = !isShiftEnabled;
-              });
+      child: Semantics(
+        button: true,
+        toggled: isShift ? (widget.alwaysCaps || isShiftEnabled) : null,
+        child: InkWell(
+          onTap: () {
+            if (isShift) {
+              if (!widget.alwaysCaps) {
+                setState(() {
+                  isShiftEnabled = !isShiftEnabled;
+                });
+              }
             }
-          }
 
-          widget.onKeyPress(key);
-        },
-        child: Container(
-          alignment: Alignment.center,
-          height: _rowHeight,
-          child: actionKey,
+            widget.onKeyPress(key);
+          },
+          child: Container(
+            alignment: Alignment.center,
+            height: _rowHeight,
+            decoration: isShift && (widget.alwaysCaps || isShiftEnabled)
+                ? BoxDecoration(
+                    color: widget.textColor.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(8),
+                  )
+                : null,
+            child: actionKey,
+          ),
         ),
       ),
     );
