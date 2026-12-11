@@ -47,6 +47,7 @@ class CallAvatar extends StatelessWidget {
           : Image.memory(
               photo!,
               fit: BoxFit.cover,
+              excludeFromSemantics: true,
               errorBuilder: (_, __, ___) => fallback(),
             ),
     );

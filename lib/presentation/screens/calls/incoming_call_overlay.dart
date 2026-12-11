@@ -16,7 +16,11 @@ class IncomingCallOverlay extends ConsumerWidget {
       left: 12,
       right: 12,
       child: SafeArea(
-        child: Material(
+        child: FocusTraversalGroup(
+          child: Semantics(
+            explicitChildNodes: true,
+            label: call.hasWaitingCall ? 'Call waiting' : 'Incoming call',
+            child: Material(
           color: Colors.transparent,
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -114,15 +118,20 @@ class IncomingCallOverlay extends ConsumerWidget {
                       ),
                     ],
                     if (call.error != null)
-                      Text(
-                        call.error!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          call.error!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                   ],
                 ),
               );
             },
+          ),
+        ),
           ),
         ),
       ),
