@@ -16,30 +16,43 @@ List<RecentCall> parseVCardRecents(String source) => _vCardBlocks(source)
     .whereType<RecentCall>()
     .toList();
 
-List<String> _vCardBlocks(String source) {
+Iterable<String> _vCardBlocks(String source) {
   final unfolded = _unfoldVCard(source);
   return RegExp(
     r'BEGIN:VCARD[\s\S]*?END:VCARD',
     caseSensitive: false,
-  ).allMatches(unfolded).map((match) => match.group(0)!).toList();
+  ).allMatches(unfolded).map((match) => match.group(0)!);
 }
 
 String _unfoldVCard(String source) {
   final unfolded = <String>[];
-  String? current;
+  StringBuffer? current;
+  var currentQuotedPrintable = false;
+  var currentEndsWithEquals = false;
   for (final line in source.split(RegExp(r'\r?\n'))) {
     if (current == null) {
-      current = line;
+      current = StringBuffer(line);
+      currentQuotedPrintable = _isQuotedPrintableLine(line);
+      currentEndsWithEquals = line.endsWith('=');
     } else if (line.startsWith(' ') || line.startsWith('\t')) {
-      current += line.substring(1);
-    } else if (current.endsWith('=') && _isQuotedPrintableLine(current)) {
-      current = current.substring(0, current.length - 1) + line;
+      final chunk = line.substring(1);
+      current.write(chunk);
+      if (chunk.isNotEmpty) {
+        currentEndsWithEquals = chunk.endsWith('=');
+      }
+    } else if (currentQuotedPrintable && currentEndsWithEquals) {
+      final existing = current.toString();
+      current = StringBuffer(existing.substring(0, existing.length - 1))
+        ..write(line);
+      currentEndsWithEquals = line.endsWith('=');
     } else {
-      unfolded.add(current);
-      current = line;
+      unfolded.add(current.toString());
+      current = StringBuffer(line);
+      currentQuotedPrintable = _isQuotedPrintableLine(line);
+      currentEndsWithEquals = line.endsWith('=');
     }
   }
-  if (current != null) unfolded.add(current);
+  if (current != null) unfolded.add(current.toString());
   return unfolded.join('\n');
 }
 
@@ -83,8 +96,10 @@ RecentCall? _recentFromVCard(String card) {
       .where((line) => line.toUpperCase().startsWith('X-IRMC-CALL-DATETIME'))
       .firstOrNull;
   if (number == null || callLine == null) return null;
+  final colon = callLine.indexOf(':');
+  if (colon < 0) return null;
   final upper = callLine.toUpperCase();
-  final value = callLine.substring(callLine.indexOf(':') + 1).trim();
+  final value = callLine.substring(colon + 1).trim();
   final type = upper.contains('MISSED')
       ? RecentCallType.missed
       : upper.contains('DIALED') || upper.contains('OUTGOING')
@@ -179,12 +194,16 @@ String _decodeQuotedPrintable(String value, String? charset) {
         continue;
       }
     }
-    final character = value[index];
-    final codeUnit = character.codeUnitAt(0);
+    final codeUnit = value.codeUnitAt(index);
     if (codeUnit <= 0x7f) {
       bytes.addByte(codeUnit);
+    } else if (codeUnit >= 0xd800 &&
+        codeUnit <= 0xdbff &&
+        index + 1 < value.length) {
+      bytes.add(utf8.encode(value.substring(index, index + 2)));
+      index++;
     } else {
-      bytes.add(utf8.encode(character));
+      bytes.add(utf8.encode(value[index]));
     }
   }
   final decoded = bytes.takeBytes();
