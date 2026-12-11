@@ -39,6 +39,8 @@ class CallStateNotifier extends Notifier<CallState> {
     ref.onDispose(() {
       _disposed = true;
       ++_generation;
+      _durationTimer?.cancel();
+      _durationTimer = null;
       _reconnectTimer?.cancel();
       unawaited(_lifecycle.then((_) => _disposeBackend()));
     });
@@ -99,7 +101,14 @@ class CallStateNotifier extends Notifier<CallState> {
           },
           onError: (Object error) {
             if (_isCurrent(generation)) {
-              _operationFailed(error);
+              _durationTimer?.cancel();
+              _activeSince = null;
+              unawaited(_disposeBackend());
+              state = state.copyWith(
+                connected: false,
+                busy: false,
+                error: _friendlyTelephonyError(error),
+              );
               _scheduleReconnect(address, generation);
             }
           },
@@ -107,6 +116,7 @@ class CallStateNotifier extends Notifier<CallState> {
             if (_isCurrent(generation)) {
               _durationTimer?.cancel();
               _activeSince = null;
+              unawaited(_disposeBackend());
               state = const CallState.initial().copyWith(
                 deviceAddress: address,
                 error: 'Telephony service disconnected',
