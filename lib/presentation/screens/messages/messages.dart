@@ -1,6 +1,6 @@
 import 'package:flutter_ics_homescreen/export.dart';
 import 'package:intl/intl.dart';
-import 'package:new_virtual_keyboard/virtual_keyboard.dart';
+import 'package:flutter_ics_homescreen/presentation/common_widget/agl_text_keyboard.dart';
 
 class MessagesPage extends ConsumerStatefulWidget {
   const MessagesPage({super.key});
@@ -10,9 +10,8 @@ class MessagesPage extends ConsumerStatefulWidget {
 }
 
 class _MessagesPageState extends ConsumerState<MessagesPage> {
-  String _draft = '';
+  final _draft = TextEditingController();
   bool _keyboardOpen = false;
-  bool _shift = false;
   final _conversationScroll = ScrollController(keepScrollOffset: false);
   String? _scrollThread;
   String? _latestMessage;
@@ -33,6 +32,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
 
   @override
   void dispose() {
+    _draft.dispose();
     _conversationScroll.dispose();
     super.dispose();
   }
@@ -41,8 +41,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
     if (ref.read(messagesProvider).selectedThreadId != null) {
       setState(() {
         _keyboardOpen = false;
-        _draft = '';
-        _shift = false;
+        _draft.clear();
       });
       ref.read(messagesProvider.notifier).clearSelection();
     } else {
@@ -59,35 +58,10 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
     });
   }
 
-  void _key(VirtualKeyboardKey key) {
-    if (key.keyType == VirtualKeyboardKeyType.String) {
-      setState(() => _draft += (_shift ? key.capsText : key.text) ?? '');
-      return;
-    }
-    switch (key.action) {
-      case VirtualKeyboardKeyAction.Backspace:
-        if (_draft.isNotEmpty) {
-          setState(() => _draft = _draft.substring(0, _draft.length - 1));
-        }
-        break;
-      case VirtualKeyboardKeyAction.Space:
-        setState(() => _draft += ' ');
-        break;
-      case VirtualKeyboardKeyAction.Shift:
-        setState(() => _shift = !_shift);
-        break;
-      case VirtualKeyboardKeyAction.Return:
-        _send();
-        break;
-      default:
-        break;
-    }
-  }
-
   Future<void> _send() async {
     final thread = ref.read(messagesProvider).selectedThread;
     final deviceAddress = ref.read(messagesProvider).deviceAddress;
-    final body = _draft.trim();
+    final body = _draft.text.trim();
     if (thread == null ||
         thread.address.isEmpty ||
         body.isEmpty ||
@@ -115,9 +89,9 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
     if (sent &&
         ref.read(messagesProvider).deviceAddress == deviceAddress &&
         ref.read(messagesProvider).selectedThreadId == thread.id &&
-        _draft.trim() == body) {
+        _draft.text.trim() == body) {
       setState(() {
-        _draft = '';
+        _draft.clear();
         _keyboardOpen = false;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) => _showLatest());
@@ -143,9 +117,8 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
         (previous, next) {
       if (previous != next) {
         setState(() {
-          _draft = '';
+          _draft.clear();
           _keyboardOpen = false;
-          _shift = false;
         });
       }
     });
@@ -556,13 +529,13 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(color: AGLDemoColors.periwinkleColor)),
                   child: Text(
-                      _draft.isEmpty
+                      _draft.text.isEmpty
                           ? 'Tap to type a reply...'
-                          : '$_draft${_keyboardOpen ? '│' : ''}',
+                          : '${_draft.text}${_keyboardOpen ? '│' : ''}',
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          color: _draft.isEmpty
+                          color: _draft.text.isEmpty
                               ? AGLDemoColors.periwinkleColor
                               : Colors.white,
                           fontSize: 23)))),
@@ -570,14 +543,15 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
         IconButton(
             tooltip: 'Clear reply',
             onPressed:
-                _draft.isEmpty ? null : () => setState(() => _draft = ''),
+                _draft.text.isEmpty ? null : () => setState(_draft.clear),
             icon: const Icon(Icons.clear, color: Colors.white, size: 30)),
         IconButton(
             tooltip: 'Send reply',
-            onPressed:
-                _draft.trim().isEmpty || state.sending || thread.address.isEmpty
-                    ? null
-                    : _send,
+            onPressed: _draft.text.trim().isEmpty ||
+                    state.sending ||
+                    thread.address.isEmpty
+                ? null
+                : _send,
             icon: state.sending
                 ? const SizedBox(
                     width: 28, height: 28, child: CircularProgressIndicator())
@@ -608,12 +582,11 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                     onPressed: () => setState(() => _keyboardOpen = false),
                     icon: const Icon(Icons.keyboard_hide, color: Colors.white)),
               ]),
-              VirtualKeyboard(
+              AglTextKeyboard(
                   height: 400,
-                  type: VirtualKeyboardType.Alphanumeric,
-                  textColor: AGLDemoColors.periwinkleColor,
-                  fontSize: 40,
-                  onKeyPress: _key),
+                  controller: _draft,
+                  onChanged: (_) => setState(() {}),
+                  onSubmit: _send),
             ])),
     ]);
   }

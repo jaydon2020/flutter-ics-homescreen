@@ -37,13 +37,15 @@ class AglTextKeyboard extends StatefulWidget {
       this.onChanged,
       this.onSubmit,
       this.type = VirtualKeyboardType.Alphanumeric,
-      this.maxLength});
+      this.maxLength,
+      this.height = 478});
 
   final TextEditingController controller;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onSubmit;
   final VirtualKeyboardType type;
   final int? maxLength;
+  final double height;
 
   @override
   State<AglTextKeyboard> createState() => _AglTextKeyboardState();
@@ -58,7 +60,7 @@ class _AglTextKeyboardState extends State<AglTextKeyboard> {
     final type = widget.type;
     final maxLength = widget.maxLength;
     final numeric = type == VirtualKeyboardType.Numeric;
-    final keyboardHeight = numeric ? 448.0 : 478.0;
+    final keyboardHeight = numeric ? 448.0 : widget.height;
     void updateText(String text) {
       if (numeric && !RegExp(r'^[0-9]*$').hasMatch(text)) return;
       if (maxLength != null && text.length > maxLength) return;
@@ -120,51 +122,30 @@ class _AglTextKeyboardState extends State<AglTextKeyboard> {
               ])
                 Padding(
                   padding: const EdgeInsets.all(8),
-                  child: Semantics(
-                    button: true,
-                    label: label,
-                    excludeSemantics: true,
-                    onTap: () => handleKey(
-                        label == 'Done' || label == 'Backspace'
-                            ? VirtualKeyboardKey(
-                                keyType: VirtualKeyboardKeyType.Action,
-                                action: label == 'Done'
-                                    ? VirtualKeyboardKeyAction.Return
-                                    : VirtualKeyboardKeyAction.Backspace)
-                            : VirtualKeyboardKey(
-                                keyType: VirtualKeyboardKeyType.String,
-                                text: label)),
-                    child: Material(
-                      color: AGLDemoColors.backgroundInsetColor,
-                      borderRadius: BorderRadius.circular(12),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () => handleKey(
-                            label == 'Done' || label == 'Backspace'
-                                ? VirtualKeyboardKey(
-                                    keyType: VirtualKeyboardKeyType.Action,
-                                    action: label == 'Done'
-                                        ? VirtualKeyboardKeyAction.Return
-                                        : VirtualKeyboardKeyAction.Backspace,
-                                  )
-                                : VirtualKeyboardKey(
-                                    keyType: VirtualKeyboardKeyType.String,
-                                    text: label)),
-                        child: SizedBox(
-                            height: keyboardHeight / 4 - 16,
-                            child: Center(
-                                child: label == 'Backspace'
-                                    ? const Icon(Icons.backspace_outlined,
-                                        color: AGLDemoColors.periwinkleColor,
-                                        size: 32)
-                                    : Text(label,
-                                        style: TextStyle(
-                                            color:
-                                                AGLDemoColors.periwinkleColor,
-                                            fontSize:
-                                                label == 'Done' ? 26 : 40)))),
-                      ),
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      backgroundColor: AGLDemoColors.backgroundInsetColor,
+                      foregroundColor: AGLDemoColors.periwinkleColor,
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                      textStyle: TextStyle(fontSize: label == 'Done' ? 26 : 40),
                     ),
+                    onPressed: () {
+                      if (label == 'Done') {
+                        widget.onSubmit?.call();
+                      } else if (label == 'Backspace') {
+                        if (controller.text.isNotEmpty) {
+                          updateText(controller.text
+                              .substring(0, controller.text.length - 1));
+                        }
+                      } else {
+                        updateText(controller.text + label);
+                      }
+                    },
+                    child: label == 'Backspace'
+                        ? const Icon(Icons.backspace_outlined,
+                            semanticLabel: 'Backspace', size: 32)
+                        : Text(label),
                   ),
                 ),
             ],
@@ -177,7 +158,7 @@ class _AglTextKeyboardState extends State<AglTextKeyboard> {
             onKeyPress: handleKey);
 
     return Container(
-      height: numeric ? 480 : 479,
+      height: numeric ? 480 : widget.height + 1,
       width: double.infinity,
       padding: numeric
           ? const EdgeInsets.symmetric(horizontal: 24, vertical: 16)

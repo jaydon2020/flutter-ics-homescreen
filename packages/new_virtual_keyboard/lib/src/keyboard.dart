@@ -24,8 +24,7 @@ class VirtualKeyboard extends StatefulWidget {
   final double fontSize;
 
   /// The builder function will be called for each Key object.
-  late final Widget Function(BuildContext context, VirtualKeyboardKey key)?
-      builder;
+  final Widget Function(BuildContext context, VirtualKeyboardKey key)? builder;
 
   /// Set to true if you want only to show Caps letters.
   final bool alwaysCaps;
@@ -49,146 +48,43 @@ class VirtualKeyboard extends StatefulWidget {
 
 /// Holds the state for Virtual Keyboard class.
 class _VirtualKeyboardState extends State<VirtualKeyboard> {
-  late VirtualKeyboardType type;
-  late Function onKeyPress;
-  // The builder function will be called for each Key object.
-  Widget Function(BuildContext context, VirtualKeyboardKey key)? builder;
-  late double height;
-  late Color textColor;
-  late double fontSize;
-  late bool alwaysCaps;
-  // Text Style for keys.
-  late TextStyle textStyle;
-
-  // True if shift is enabled.
   bool isShiftEnabled = false;
 
-  @override
-  void didUpdateWidget(Widget oldWidget) {
-    super.didUpdateWidget(oldWidget as VirtualKeyboard);
-    setState(() {
-      type = widget.type;
-      onKeyPress = widget.onKeyPress;
-      height = widget.height;
-      textColor = widget.textColor;
-      fontSize = widget.fontSize;
-      alwaysCaps = widget.alwaysCaps;
-
-      // Init the Text Style for keys.
-      textStyle = TextStyle(
-        fontSize: fontSize,
-        color: textColor,
-      );
-    });
-  }
+  TextStyle get textStyle =>
+      TextStyle(fontSize: widget.fontSize, color: widget.textColor);
 
   @override
-  void initState() {
-    super.initState();
-
-    type = widget.type;
-    onKeyPress = widget.onKeyPress;
-    height = widget.height;
-    textColor = widget.textColor;
-    fontSize = widget.fontSize;
-    alwaysCaps = widget.alwaysCaps;
-
-    // Init the Text Style for keys.
-    textStyle = TextStyle(
-      fontSize: fontSize,
-      color: textColor,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return type == VirtualKeyboardType.Numeric ? _numeric() : _alphanumeric();
-  }
-
-  Widget _alphanumeric() {
-    return Container(
-      height: height,
-      width: MediaQuery.of(context).size.width,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: _rows(),
-      ),
-    );
-  }
-
-  Widget _numeric() {
-    return Container(
-      height: height,
-      width: MediaQuery.of(context).size.width,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: _rows(),
-      ),
-    );
-  }
-
-  /// Returns the rows for keyboard.
-  List<Widget> _rows() {
-    // Get the keyboard Rows
-    List<List<VirtualKeyboardKey>> keyboardRows =
-        type == VirtualKeyboardType.Numeric
-            ? _getKeyboardRowsNumeric()
-            : _getKeyboardRows();
-
-    // Generate keyboard row.
-    List<Widget> rows = List.generate(keyboardRows.length, (int rowNum) {
-      return Material(
-        color: Colors.transparent,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceAround,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          // Generate keboard keys
-          children: List.generate(
-            keyboardRows[rowNum].length,
-            (int keyNum) {
-              // Get the VirtualKeyboardKey object.
-              VirtualKeyboardKey virtualKeyboardKey =
-                  keyboardRows[rowNum][keyNum];
-
-              Widget keyWidget;
-
-              // Check if builder is specified.
-              // Call builder function if specified or use default
-              //  Key widgets if not.
-              if (builder == null) {
-                // Check the key type.
-                switch (virtualKeyboardKey.keyType) {
-                  case VirtualKeyboardKeyType.String:
-                    // Draw String key.
-                    keyWidget = _keyboardDefaultKey(virtualKeyboardKey);
-                    break;
-                  case VirtualKeyboardKeyType.Action:
-                    // Draw action key.
-                    keyWidget = _keyboardDefaultActionKey(virtualKeyboardKey);
-                    break;
-                }
-              } else {
-                // Call the builder function, so the user can specify custom UI for keys.
-                keyWidget = builder!(context, virtualKeyboardKey);
-
-                if (keyWidget == null) {
-                  throw 'builder function must return Widget';
-                }
-              }
-
-              return keyWidget;
-            },
-          ),
+  Widget build(BuildContext context) => SizedBox(
+        height: widget.height,
+        width: double.infinity,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: _rows(),
         ),
       );
-    });
 
-    return rows;
-  }
+  /// Returns the rows for keyboard.
+  List<Widget> _rows() => [
+        for (final row in widget.type == VirtualKeyboardType.Numeric
+            ? _getKeyboardRowsNumeric()
+            : _getKeyboardRows())
+          Material(
+            color: Colors.transparent,
+            child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  for (final key in row)
+                    widget.builder?.call(context, key) ??
+                        switch (key.keyType) {
+                          VirtualKeyboardKeyType.String =>
+                            _keyboardDefaultKey(key),
+                          VirtualKeyboardKeyType.Action =>
+                            _keyboardDefaultActionKey(key),
+                        },
+                ]),
+          ),
+      ];
 
-  // True if long press is enabled.
   Timer? _backspaceTimer;
 
   void _stopBackspace() {
@@ -207,13 +103,13 @@ class _VirtualKeyboardState extends State<VirtualKeyboard> {
     return Expanded(
         child: InkWell(
       onTap: () {
-        onKeyPress(key);
+        widget.onKeyPress(key);
       },
       child: Container(
-        height: height / _keyRows.length,
+        height: widget.height / _keyRows.length,
         child: Center(
             child: Text(
-          alwaysCaps
+          widget.alwaysCaps
               ? key.capsText!
               : (isShiftEnabled ? key.capsText! : key.text!),
           style: textStyle,
@@ -224,10 +120,8 @@ class _VirtualKeyboardState extends State<VirtualKeyboard> {
 
   /// Creates default UI element for keyboard Action Key.
   Widget _keyboardDefaultActionKey(VirtualKeyboardKey key) {
-    // Holds the action key widget.
     late Widget actionKey;
 
-    // Switch the action type to build action Key widget.
     switch (key.action) {
       case null:
         throw ArgumentError('An action key requires an action');
@@ -239,7 +133,7 @@ class _VirtualKeyboardState extends State<VirtualKeyboard> {
                   const Duration(
                       milliseconds: _virtualKeyboardBackspaceEventPerioud),
                   (_) {
-                if (mounted) onKeyPress(key);
+                if (mounted) widget.onKeyPress(key);
               });
             },
             onLongPressUp: _stopBackspace,
@@ -250,20 +144,24 @@ class _VirtualKeyboardState extends State<VirtualKeyboard> {
               width: double.infinity,
               child: Icon(
                 Icons.backspace,
-                color: textColor,
+                color: widget.textColor,
+                semanticLabel: 'Backspace',
               ),
             ));
         break;
       case VirtualKeyboardKeyAction.Shift:
-        actionKey = Icon(Icons.arrow_upward, color: textColor);
+        actionKey = Icon(Icons.arrow_upward,
+            color: widget.textColor, semanticLabel: 'Shift');
         break;
       case VirtualKeyboardKeyAction.Space:
-        actionKey = actionKey = Icon(Icons.space_bar, color: textColor);
+        actionKey = Icon(Icons.space_bar,
+            color: widget.textColor, semanticLabel: 'Space');
         break;
       case VirtualKeyboardKeyAction.Return:
         actionKey = Icon(
           Icons.keyboard_return,
-          color: textColor,
+          semanticLabel: 'Return',
+          color: widget.textColor,
         );
         break;
     }
@@ -272,18 +170,18 @@ class _VirtualKeyboardState extends State<VirtualKeyboard> {
       child: InkWell(
         onTap: () {
           if (key.action == VirtualKeyboardKeyAction.Shift) {
-            if (!alwaysCaps) {
+            if (!widget.alwaysCaps) {
               setState(() {
                 isShiftEnabled = !isShiftEnabled;
               });
             }
           }
 
-          onKeyPress(key);
+          widget.onKeyPress(key);
         },
         child: Container(
           alignment: Alignment.center,
-          height: height / _keyRows.length,
+          height: widget.height / _keyRows.length,
           child: actionKey,
         ),
       ),
