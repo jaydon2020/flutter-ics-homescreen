@@ -217,17 +217,19 @@ class _NotifierAction extends StatelessWidget {
       type: MaterialType.transparency,
       child: Semantics(
         button: true,
+        enabled: onPressed != null,
         label: label.replaceAll('\n', ' '),
         child: InkWell(
-        key: ValueKey('incoming-${label.toLowerCase()}'),
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(20),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minWidth: compact ? 72 : 112,
-            minHeight: 88,
-          ),
-          child: Column(
+          key: ValueKey('incoming-${label.toLowerCase()}'),
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(20),
+          child: ExcludeSemantics(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minWidth: compact ? 72 : 112,
+                minHeight: 88,
+              ),
+              child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Container(
@@ -260,11 +262,12 @@ class _NotifierAction extends StatelessWidget {
                       : AGLDemoColors.periwinkleColor,
                 ),
               ),
-            ],
+              ],
+            ),
+          ),
           ),
         ),
       ),
-    ),
     );
   }
 }

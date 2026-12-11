@@ -492,12 +492,15 @@ class _ContactsViewState extends ConsumerState<_ContactsView> {
                           if (letter != previousLetter)
                             Padding(
                               padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
-                              child: Text(
-                                letter,
-                                style: const TextStyle(
-                                  color: AGLDemoColors.jordyBlueColor,
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
+                              child: Semantics(
+                                header: true,
+                                child: Text(
+                                  letter,
+                                  style: const TextStyle(
+                                    color: AGLDemoColors.jordyBlueColor,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ),
@@ -828,7 +831,6 @@ class _DialView extends ConsumerWidget {
                   child: Icon(
                     Icons.call_rounded,
                     size: 42,
-                    semanticLabel: 'Call',
                   ),
                 ),
               ),
@@ -1071,7 +1073,7 @@ class _PhoneRow extends StatelessWidget {
               dimension: 64,
               child: IconButton(
                 onPressed: onPrimary,
-                tooltip: 'Call',
+                tooltip: 'Call $title',
                 icon: Icon(primaryIcon),
                 color: AGLDemoColors.greenColor,
                 iconSize: 30,

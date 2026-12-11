@@ -101,7 +101,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Contacts'));
     await tester.pump();
-    expect(find.byTooltip('Call'), findsOneWidget);
+    expect(find.byTooltip('Call New Contact'), findsOneWidget);
     await tester.tap(find.byTooltip('Message New Contact'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('+60 19-876 5432'));
