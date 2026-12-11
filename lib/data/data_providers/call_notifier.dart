@@ -25,9 +25,13 @@ class CallStateNotifier extends Notifier<CallState> {
   int _savedSpeakerVolume = 8;
   int _generation = 0;
   bool _disposed = false;
-  bool _commandInFlight = false;
+  int _pendingCommands = 0;
+  bool get _commandInFlight => _pendingCommands > 0;
+  Future<void> _commandQueue = Future.value();
   int? _activatingTransport;
   int? _retryTransportActivation;
+  int _transportActivationAttempts = 0;
+  static const int _maxTransportActivationAttempts = 3;
   String? _requestedAddress;
   String? _pendingDialName;
   String? _pendingDialNumber;
@@ -82,7 +86,8 @@ class CallStateNotifier extends Notifier<CallState> {
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     final generation = ++_generation;
-    _commandInFlight = false;
+    _pendingCommands = 0;
+    _transportActivationAttempts = 0;
     _pendingDialName = null;
     _pendingDialNumber = null;
     _callStartTimes.clear();
@@ -159,7 +164,7 @@ class CallStateNotifier extends Notifier<CallState> {
     ++_generation;
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
-    _commandInFlight = false;
+    _pendingCommands = 0;
     _pendingDialName = null;
     _pendingDialNumber = null;
     _callStartTimes.clear();
@@ -244,6 +249,9 @@ class CallStateNotifier extends Notifier<CallState> {
       _durationTimer = null;
     }
     final transport = snapshot.transportState;
+    if (transport == PipeWireTransportState.active) {
+      _transportActivationAttempts = 0;
+    }
     final activateAudio =
         calls.any((call) => call.state == PipeWireCallState.active) &&
         transport != null &&
@@ -306,6 +314,8 @@ class CallStateNotifier extends Notifier<CallState> {
       _retryTransportActivation = generation;
       return;
     }
+    if (_transportActivationAttempts >= _maxTransportActivationAttempts) return;
+    _transportActivationAttempts++;
     _activatingTransport = generation;
     try {
       await _backend?.activateTransport(address);
@@ -316,6 +326,7 @@ class CallStateNotifier extends Notifier<CallState> {
       if (_retryTransportActivation == generation) {
         _retryTransportActivation = null;
         if (_isCurrent(generation) &&
+            _transportActivationAttempts < _maxTransportActivationAttempts &&
             state.participants.any(
               (call) => call.status == CallStatus.active,
             ) &&
@@ -483,7 +494,6 @@ class CallStateNotifier extends Notifier<CallState> {
       _run((backend, address) => backend.setRejectSco(address, reject));
 
   Future<void> toggleMute() async {
-    if (_commandInFlight) return;
     final generation = _generation;
     final muted = !state.isMuted;
     await setMicrophoneVolume(muted ? 0 : _savedMicrophoneVolume);
@@ -493,7 +503,6 @@ class CallStateNotifier extends Notifier<CallState> {
   }
 
   Future<void> toggleSpeaker() async {
-    if (_commandInFlight) return;
     final generation = _generation;
     final enabled = !state.isSpeaker;
     await setSpeakerVolume(enabled ? _savedSpeakerVolume : 0);
@@ -509,27 +518,32 @@ class CallStateNotifier extends Notifier<CallState> {
 
   Future<void> _run(
     Future<void> Function(TelephonyBackend, String) action,
-  ) async {
-    if (_disposed || _commandInFlight) return;
-    final backend = _backend;
-    final address = state.deviceAddress;
-    if (backend == null || address == null || !state.connected) {
-      _operationFailed('Phone telephony is not connected');
-      return;
-    }
+  ) {
+    if (_disposed) return Future.value();
     final generation = _generation;
-    _commandInFlight = true;
-    state = state.copyWith(busy: true, clearError: true);
-    try {
-      await action(backend, address);
-    } catch (error) {
-      if (_isCurrent(generation)) _operationFailed(error);
-    } finally {
-      if (_isCurrent(generation)) {
-        _commandInFlight = false;
-        state = state.copyWith(busy: false);
+    _pendingCommands++;
+    final task = _commandQueue.then((_) async {
+      if (!_isCurrent(generation)) return;
+      final backend = _backend;
+      final address = state.deviceAddress;
+      if (backend == null || address == null || !state.connected) {
+        _operationFailed('Phone telephony is not connected');
+        return;
       }
-    }
+      state = state.copyWith(busy: true, clearError: true);
+      try {
+        await action(backend, address);
+      } catch (error) {
+        if (_isCurrent(generation)) _operationFailed(error);
+      }
+    }).whenComplete(() {
+      if (_pendingCommands > 0) _pendingCommands--;
+      if (_isCurrent(generation)) {
+        state = state.copyWith(busy: _commandInFlight);
+      }
+    });
+    _commandQueue = task.then((_) {}, onError: (Object _, StackTrace __) {});
+    return task;
   }
 
   void _operationFailed(Object error) {
