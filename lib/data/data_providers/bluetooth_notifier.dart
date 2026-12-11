@@ -416,9 +416,9 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
       if (!device.paired ||
           !device.trusted ||
           !bluetoothDeviceIsSupported(device)) {
-        debugPrint(
-          'Bluetooth: Disconnecting untrusted external connection from ${device.address}',
-        );
+        if (kDebugMode) {
+          debugPrint('Bluetooth: Disconnecting untrusted external connection');
+        }
         unawaited(_rejectExternalConnection(device));
         return;
       }
@@ -840,7 +840,12 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
     try {
       await connectBlueZProfile(device, bluetoothHfpAudioGatewayUuid);
     } catch (error) {
-      _reportError('Unable to connect HFP for ${device.address}: $error');
+      if (kDebugMode) {
+        debugPrint(
+          'Bluetooth: Unable to connect HFP (${error.runtimeType})',
+        );
+      }
+      _reportError('Unable to connect Hands-Free audio profile.');
     }
   }
 
