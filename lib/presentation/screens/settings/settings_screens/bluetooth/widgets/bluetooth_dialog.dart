@@ -77,9 +77,11 @@ class BluetoothDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 680,
-      decoration: BoxDecoration(
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 680),
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
         // ponytail: one-pixel gradient border, same as before
         gradient: LinearGradient(
           colors: [
@@ -123,6 +125,7 @@ class BluetoothDialog extends StatelessWidget {
           ],
         ),
       ),
+      ),
     );
   }
 }
@@ -162,12 +165,17 @@ class _DialogHeader extends StatelessWidget {
             size: 36,
           ),
           const SizedBox(width: 14),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 36,
-              fontWeight: FontWeight.w500,
-              color: Colors.white,
+          Flexible(
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 36,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white,
+                ),
+              ),
             ),
           ),
         ],
@@ -212,7 +220,7 @@ class _DialogActions extends StatelessWidget {
             Expanded(
               child: _OutlineButton(
                 label: cancelLabel!,
-                onTap: onCancel ?? () {},
+                onTap: onCancel,
               ),
             ),
             const SizedBox(width: 20),
@@ -243,7 +251,7 @@ class _OutlineButton extends StatelessWidget {
   const _OutlineButton({required this.label, required this.onTap});
 
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

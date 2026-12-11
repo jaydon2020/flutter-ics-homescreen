@@ -82,17 +82,25 @@ class _BluetoothPairingRequestState
     final code = _pairingCode(request);
 
     return Positioned.fill(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
-        child: FocusScope(
-          autofocus: true,
-          node: _pairingFocus,
-          child: Material(
-            color: const Color(0xB20A1238),
-            child: Column(children: [
-              Expanded(
-                  child: Center(
-                child: BluetoothDialog(
+      child: BlockSemantics(
+        child: Semantics(
+          scopesRoute: true,
+          explicitChildNodes: true,
+          namesRoute: true,
+          label: 'Bluetooth pairing request',
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+            child: FocusScope(
+              autofocus: true,
+              node: _pairingFocus,
+              child: Material(
+                color: const Color(0xB20A1238),
+                child: Column(children: [
+                  Expanded(
+                    child: Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: BluetoothDialog(
                   title: 'Pairing Request',
                   body: Column(
                     children: [
@@ -169,8 +177,10 @@ class _BluetoothPairingRequestState
                         response: isInput ? _controller.text : null);
                   },
                 ),
-              )),
-              if (isInput && _keyboardVisible)
+                      ),
+                    ),
+                  ),
+                  if (isInput && _keyboardVisible)
                 AglTextKeyboard(
                   controller: _controller,
                   type: VirtualKeyboardType.Numeric,
@@ -183,7 +193,9 @@ class _BluetoothPairingRequestState
                           : 16,
                   onSubmit: () => setState(() => _keyboardVisible = false),
                 ),
-            ]),
+                ]),
+              ),
+            ),
           ),
         ),
       ),
@@ -254,7 +266,9 @@ class _PairingCodeInput extends StatelessWidget {
           color: AGLDemoColors.jordyBlueColor.withValues(alpha: 0.3),
         ),
       ),
-      child: TextField(
+      child: Semantics(
+        label: isPasskey ? 'Six-digit passkey' : 'Bluetooth PIN',
+        child: TextField(
         controller: controller,
         focusNode: focusNode,
         autofocus: true,
@@ -279,6 +293,7 @@ class _PairingCodeInput extends StatelessWidget {
           counterText: '',
           border: InputBorder.none,
         ),
+      ),
       ),
     );
   }
