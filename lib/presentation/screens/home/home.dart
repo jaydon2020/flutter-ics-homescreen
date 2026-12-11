@@ -55,7 +55,8 @@ class HomeScreenState extends ConsumerState<HomeScreen> {
     return Consumer(builder: (context, ref, child) {
       final appState = ref.watch(appProvider);
       final bool disableBkgAnimation =
-          ref.watch(appConfigProvider).disableBkgAnimation;
+          ref.watch(appConfigProvider).disableBkgAnimation ||
+              MediaQuery.disableAnimationsOf(context);
       final bool plainBackground = ref.watch(appConfigProvider).plainBackground;
       return Stack(children: [
         Scaffold(
