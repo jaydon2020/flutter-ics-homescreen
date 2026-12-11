@@ -345,14 +345,21 @@ class CallStateNotifier extends Notifier<CallState> {
   }
 
   Future<void> startCall(String number, {String? name}) async {
+    final String dialNumber;
+    try {
+      dialNumber = sanitizeDialNumber(number);
+    } on FormatException catch (error) {
+      _operationFailed(error);
+      return;
+    }
     final generation = _generation;
     await _run((backend, address) {
       final resolvedName = name?.trim();
       _pendingDialName = resolvedName == null || resolvedName.isEmpty
-          ? _contactName(number)
+          ? _contactName(dialNumber)
           : resolvedName;
-      _pendingDialNumber = normalizePhoneNumber(number);
-      return backend.dial(address, number);
+      _pendingDialNumber = normalizePhoneNumber(dialNumber);
+      return backend.dial(address, dialNumber);
     });
     if (_isCurrent(generation) &&
         state.error != null &&
@@ -405,8 +412,16 @@ class CallStateNotifier extends Notifier<CallState> {
 
   Future<void> hangupAll() =>
       _run((backend, address) => backend.hangupAll(address));
-  Future<void> sendTones(String tones) =>
-      _run((backend, address) => backend.sendTones(address, tones));
+  Future<void> sendTones(String tones) async {
+    final String sanitized;
+    try {
+      sanitized = sanitizeDtmfTones(tones);
+    } on FormatException catch (error) {
+      _operationFailed(error);
+      return;
+    }
+    await _run((backend, address) => backend.sendTones(address, sanitized));
+  }
   Future<void> swapCalls() async {
     if (state.canSwap) {
       await _run((backend, address) => backend.swapCalls(address));

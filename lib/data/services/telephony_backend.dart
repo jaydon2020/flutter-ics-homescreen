@@ -2,6 +2,29 @@ import 'dart:async';
 
 import 'package:pipewire_telephony_native/pipewire_telephony_native.dart';
 
+const int maxDialNumberLength = 64;
+const int maxDtmfTonesLength = 32;
+
+String sanitizeDialNumber(String number) {
+  final cleaned = number.replaceAll(RegExp(r'[\s\-().]'), '');
+  if (cleaned.isEmpty ||
+      cleaned.length > maxDialNumberLength ||
+      !RegExp(r'^[0-9+*#,;pPwW]+$').hasMatch(cleaned)) {
+    throw const FormatException('Invalid dial number');
+  }
+  return cleaned;
+}
+
+String sanitizeDtmfTones(String tones) {
+  final cleaned = tones.trim();
+  if (cleaned.isEmpty ||
+      cleaned.length > maxDtmfTonesLength ||
+      !RegExp(r'^[0-9*#A-Da-d]+$').hasMatch(cleaned)) {
+    throw const FormatException('Invalid DTMF tones');
+  }
+  return cleaned;
+}
+
 class TelephonyCallInfo {
   const TelephonyCallInfo({
     required this.id,
@@ -160,7 +183,7 @@ class NativeTelephonyBackend implements TelephonyBackend {
 
   @override
   Future<void> dial(String address, String number) =>
-      _gateway(address).dial(number);
+      _gateway(address).dial(sanitizeDialNumber(number));
 
   @override
   Future<void> answer(String callId) => _call(callId).answer();
@@ -173,7 +196,7 @@ class NativeTelephonyBackend implements TelephonyBackend {
 
   @override
   Future<void> sendTones(String address, String tones) =>
-      _gateway(address).sendTones(tones);
+      _gateway(address).sendTones(sanitizeDtmfTones(tones));
 
   @override
   Future<void> swapCalls(String address) => _gateway(address).swapCalls();
