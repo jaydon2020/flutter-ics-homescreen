@@ -1,10 +1,9 @@
-import 'package:flutter/foundation.dart';
+import 'dart:typed_data';
 
 enum PhoneConnectionStatus { disconnected, connecting, ready, error }
 
 enum RecentCallType { incoming, outgoing, missed, unknown }
 
-@immutable
 class PhoneContact {
   const PhoneContact({
     required this.id,
@@ -26,7 +25,6 @@ class PhoneContact {
   }
 }
 
-@immutable
 class RecentCall {
   const RecentCall({
     required this.id,
@@ -43,7 +41,6 @@ class RecentCall {
   final RecentCallType type;
 }
 
-@immutable
 class PhoneDataState {
   const PhoneDataState({
     this.status = PhoneConnectionStatus.disconnected,

@@ -1,8 +1,7 @@
-import 'package:flutter/foundation.dart';
+import 'dart:typed_data';
 
 enum CallStatus { idle, dialing, incoming, active, held, ended }
 
-@immutable
 class CallParticipant {
   const CallParticipant({
     required this.id,
@@ -18,7 +17,6 @@ class CallParticipant {
   final bool multiparty;
 }
 
-@immutable
 class CallState {
   static const _unchanged = Object();
   const CallState({
