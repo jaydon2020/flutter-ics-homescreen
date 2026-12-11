@@ -55,71 +55,77 @@ class _ActiveCallScreenState extends ConsumerState<ActiveCallScreen> {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              AnimatedOpacity(
-                opacity: showKeypad ? 0 : 1,
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 160),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CallAvatar(
-                      photo: call.photo,
-                      size: 144,
-                      iconSize: 76,
-                      backgroundColor: accent.withValues(alpha: 0.1),
-                      borderColor: accent.withValues(alpha: 0.42),
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      call.name.isEmpty ? 'Unknown caller' : call.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
+              ExcludeSemantics(
+                excluding: showKeypad,
+                child: AnimatedOpacity(
+                  opacity: showKeypad ? 0 : 1,
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 160),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CallAvatar(
+                        photo: call.photo,
+                        size: 144,
+                        iconSize: 76,
+                        backgroundColor: accent.withValues(alpha: 0.1),
+                        borderColor: accent.withValues(alpha: 0.42),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      call.number,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 17,
-                        color: AGLDemoColors.periwinkleColor.withValues(
-                          alpha: 0.8,
+                      const SizedBox(height: 20),
+                      Text(
+                        call.name.isEmpty ? 'Unknown caller' : call.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      call.status == CallStatus.dialing || incoming
-                          ? status
-                          : '$status  •  ${_formatDuration(call.duration)}',
-                      key: const ValueKey('call-status'),
-                      style: TextStyle(
-                        color: accent,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w500,
+                      const SizedBox(height: 6),
+                      Text(
+                        call.number,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 17,
+                          color: AGLDemoColors.periwinkleColor.withValues(
+                            alpha: 0.8,
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 12),
+                      Text(
+                        call.status == CallStatus.dialing || incoming
+                            ? status
+                            : '$status  •  ${_formatDuration(call.duration)}',
+                        key: const ValueKey('call-status'),
+                        style: TextStyle(
+                          color: accent,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               IgnorePointer(
                 ignoring: !showKeypad,
-                child: ExcludeSemantics(
+                child: ExcludeFocus(
                   excluding: !showKeypad,
-                  child: AnimatedOpacity(
-                    opacity: showKeypad ? 1 : 0,
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 160),
-                    curve: Curves.easeOutCubic,
-                    child: _buildKeypad(),
+                  child: ExcludeSemantics(
+                    excluding: !showKeypad,
+                    child: AnimatedOpacity(
+                      opacity: showKeypad ? 1 : 0,
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 160),
+                      curve: Curves.easeOutCubic,
+                      child: _buildKeypad(),
+                    ),
                   ),
                 ),
               ),
