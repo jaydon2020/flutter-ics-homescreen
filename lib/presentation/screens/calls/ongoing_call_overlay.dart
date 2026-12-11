@@ -67,15 +67,18 @@ class OngoingCallOverlay extends ConsumerWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Semantics(
-                    button: true,
-                    label: 'Return to active call',
-                    child: InkWell(
-                      key: const ValueKey('return-to-call'),
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () =>
-                          ref.read(appProvider.notifier).update(AppState.phone),
-                      child: Padding(
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Semantics(
+                      button: true,
+                      label: 'Return to active call',
+                      child: InkWell(
+                        key: const ValueKey('return-to-call'),
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () => ref
+                            .read(appProvider.notifier)
+                            .update(AppState.phone),
+                        child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Row(
                           children: [
@@ -145,6 +148,7 @@ class OngoingCallOverlay extends ConsumerWidget {
                               ),
                             ),
                           ],
+                        ),
                         ),
                       ),
                     ),

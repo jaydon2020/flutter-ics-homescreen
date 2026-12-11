@@ -231,33 +231,39 @@ class _SectionSelector extends StatelessWidget {
           children: [
             for (final section in _PhoneSection.values)
               Expanded(
-                child: Semantics(
-                  button: true,
-                  selected: section == selected,
-                  child: InkWell(
-                    key: ValueKey('phone-tab-${section.name}'),
+                child: AnimatedContainer(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 160),
+                  decoration: BoxDecoration(
+                    color: section == selected
+                        ? AGLDemoColors.buttonFillEnabledColor
+                        : Colors.transparent,
                     borderRadius: BorderRadius.circular(22),
-                    onTap: () => onChanged(section),
-                    child: AnimatedContainer(
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 160),
-                      decoration: BoxDecoration(
-                        color: section == selected
-                            ? AGLDemoColors.buttonFillEnabledColor
-                            : Colors.transparent,
+                  ),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Semantics(
+                      button: true,
+                      selected: section == selected,
+                      child: InkWell(
+                        key: ValueKey('phone-tab-${section.name}'),
                         borderRadius: BorderRadius.circular(22),
-                      ),
-                      alignment: Alignment.center,
-                      child: Text(
-                        section.name[0].toUpperCase() +
-                            section.name.substring(1),
-                        style: TextStyle(
-                          color: section == selected
-                              ? Colors.white
-                              : AGLDemoColors.periwinkleColor,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w600,
+                        onTap: () => onChanged(section),
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 52),
+                          alignment: Alignment.center,
+                          child: Text(
+                            section.name[0].toUpperCase() +
+                                section.name.substring(1),
+                            style: TextStyle(
+                              color: section == selected
+                                  ? Colors.white
+                                  : AGLDemoColors.periwinkleColor,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
                       ),
                     ),

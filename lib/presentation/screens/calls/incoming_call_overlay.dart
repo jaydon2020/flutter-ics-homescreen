@@ -203,10 +203,12 @@ class _NotifierAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: label.replaceAll('\n', ' '),
-      child: InkWell(
+    return Material(
+      type: MaterialType.transparency,
+      child: Semantics(
+        button: true,
+        label: label.replaceAll('\n', ' '),
+        child: InkWell(
         key: ValueKey('incoming-${label.toLowerCase()}'),
         onTap: onPressed,
         borderRadius: BorderRadius.circular(20),
@@ -250,6 +252,7 @@ class _NotifierAction extends StatelessWidget {
           ),
         ),
       ),
+    ),
     );
   }
 }
