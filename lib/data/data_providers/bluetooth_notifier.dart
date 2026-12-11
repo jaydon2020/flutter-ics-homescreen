@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:bluez_native/bluez_native.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_ics_homescreen/export.dart';
 
 // ---------------------------------------------------------------------------
@@ -698,17 +699,25 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
       try {
         await ref.read(contactStoreProvider)?.remove(device.address);
       } catch (error) {
+        if (kDebugMode) {
+          debugPrint(
+            'Bluetooth: Failed to delete cached contacts (${error.runtimeType})',
+          );
+        }
         _reportError(
-          '${bluetoothDeviceName(device)} was forgotten, but its cached '
-          'contacts could not be deleted: $error',
+          'Device was forgotten, but its cached contacts could not be deleted.',
         );
       }
       try {
         await ref.read(messageStoreProvider)?.remove(device.address);
       } catch (error) {
+        if (kDebugMode) {
+          debugPrint(
+            'Bluetooth: Failed to delete saved messages (${error.runtimeType})',
+          );
+        }
         _reportError(
-          '${bluetoothDeviceName(device)} was forgotten, but its saved '
-          'messages could not be deleted: $error',
+          'Device was forgotten, but its saved messages could not be deleted.',
         );
       }
       final connected = _devices.values.where((d) => d.connected).firstOrNull;
@@ -720,7 +729,10 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
       }
       _publishDevices();
     } catch (e) {
-      _reportError('Unable to remove ${bluetoothDeviceName(device)}: $e');
+      if (kDebugMode) {
+        debugPrint('Bluetooth: Unable to remove device (${e.runtimeType})');
+      }
+      _reportError('Unable to remove Bluetooth device.');
     } finally {
       _updateState((state) => state.copyWith(clearBusyAddress: true));
     }

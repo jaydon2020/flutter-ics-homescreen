@@ -205,14 +205,20 @@ class MessageNotifier extends Notifier<MessagesState> {
     try {
       await backend?.close();
     } catch (error) {
-      debugPrint('Could not close MAP: $error');
+      if (kDebugMode) {
+        debugPrint('Could not close MAP (${error.runtimeType})');
+      }
     }
     try {
       if (temp != null && await temp.exists()) {
         await temp.delete(recursive: true);
       }
     } catch (error) {
-      debugPrint('Could not remove MAP temporary files: $error');
+      if (kDebugMode) {
+        debugPrint(
+          'Could not remove MAP temporary files (${error.runtimeType})',
+        );
+      }
     }
   }
 
@@ -252,7 +258,9 @@ class MessageNotifier extends Notifier<MessagesState> {
   }
 
   void _report(int generation, String message, Object error) {
-    debugPrint('MAP: $message ($error)');
+    if (kDebugMode) {
+      debugPrint('MAP: $message (${error.runtimeType})');
+    }
     if (_current(generation)) state = state.copyWith(error: message);
   }
 
@@ -386,8 +394,11 @@ class MessageNotifier extends Notifier<MessagesState> {
               break;
             }
             failures++;
-            debugPrint(
-                'MAP: Could not download ${item.props.objectPath}: $error');
+            if (kDebugMode) {
+              debugPrint(
+                'MAP: Could not download message (${error.runtimeType})',
+              );
+            }
           }
         }
         await publishBodies();
@@ -527,7 +538,9 @@ class MessageNotifier extends Notifier<MessagesState> {
     try {
       if (await file.exists()) await file.delete();
     } catch (error) {
-      debugPrint('Could not remove MAP transfer file: $error');
+      if (kDebugMode) {
+        debugPrint('Could not remove MAP transfer file (${error.runtimeType})');
+      }
     }
   }
 

@@ -70,7 +70,9 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
         _cachedPhonebook = null;
         state = state.copyWith(contacts: const [], contactsAddress: address);
       }
-      debugPrint('Could not load cached contacts: $error');
+      if (kDebugMode) {
+        debugPrint('Could not load cached contacts (${error.runtimeType})');
+      }
     }
   }
 
@@ -221,7 +223,9 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
     try {
       await backend?.close();
     } catch (error) {
-      debugPrint('Could not close phone data session: $error');
+      if (kDebugMode) {
+        debugPrint('Could not close phone data session (${error.runtimeType})');
+      }
     }
     if (directory != null && await directory.exists()) {
       await directory.delete(recursive: true);
