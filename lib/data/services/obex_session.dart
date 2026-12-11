@@ -101,10 +101,14 @@ abstract class NativeObexSession implements ObexTransport {
             _connect(), (client) => _release(client, null), connectionTimeout);
 
         _check(request);
+        final remaining = connectionTimeout - acquisition.elapsed;
+        if (remaining <= Duration.zero) {
+          throw TimeoutException('OBEX connection timed out');
+        }
         ownedSession = await _acquire(
             ownedClient!.createSession(address, target: profile.name),
             (session) => _release(null, session),
-            connectionTimeout - acquisition.elapsed);
+            remaining);
         _check(request);
         _client = ownedClient;
         _session = ownedSession;
