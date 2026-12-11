@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter_ics_homescreen/data/data_providers/bluetooth_notifier.dart';
 import 'package:flutter_ics_homescreen/data/data_providers/phone_data_notifier.dart';
 import 'package:flutter_ics_homescreen/data/models/call_state.dart';
@@ -266,7 +267,9 @@ class CallStateNotifier extends Notifier<CallState> {
       codec: snapshot.codec,
       rejectSco: snapshot.rejectSco,
       participants: participants,
-      error: snapshot.error?.toString() ?? gatewayError,
+      error: snapshot.error != null
+          ? _friendlyTelephonyError(snapshot.error!)
+          : gatewayError,
       clearCall: primary == null,
       clearError: snapshot.error == null && gatewayError == null,
     );
@@ -498,12 +501,12 @@ class CallStateNotifier extends Notifier<CallState> {
   }
 
   void _operationFailed(Object error) {
+    if (kDebugMode) {
+      debugPrint('Telephony operation failed (${error.runtimeType})');
+    }
     state = state.copyWith(
       busy: _commandInFlight,
-      error: error.toString().replaceFirst(
-        RegExp(r'^\w+(?:Exception|Error):\s*'),
-        '',
-      ),
+      error: _friendlyTelephonyError(error),
     );
   }
 
@@ -519,6 +522,17 @@ class CallStateNotifier extends Notifier<CallState> {
       }
     });
   }
+}
+
+String _friendlyTelephonyError(Object error) {
+  if (error is String) return error;
+  if (error is TimeoutException) {
+    return 'Telephony request timed out. Check your phone and retry.';
+  }
+  if (error is FormatException || error is ArgumentError) {
+    return 'Invalid phone number or tone input.';
+  }
+  return 'Unable to complete call action. Check phone connection and retry.';
 }
 
 CallStatus _mapStatus(PipeWireCallState status) => switch (status) {

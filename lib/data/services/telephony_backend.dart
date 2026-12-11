@@ -146,7 +146,7 @@ class NativeTelephonyBackend implements TelephonyBackend {
           (gateway.address ?? '').replaceAll(':', '').toLowerCase() ==
           normalized,
       orElse: () =>
-          throw StateError('No telephony gateway is available for $address'),
+          throw StateError('No telephony gateway is available for this phone'),
     );
   }
 
