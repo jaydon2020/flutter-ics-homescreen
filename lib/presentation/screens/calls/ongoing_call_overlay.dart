@@ -42,7 +42,7 @@ class OngoingCallOverlay extends ConsumerWidget {
           borderRadius: BorderRadius.circular(40),
           child: Container(
             key: const ValueKey('ongoing-call-widget'),
-            height: 132,
+            constraints: const BoxConstraints(minHeight: 132),
             padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
             decoration: BoxDecoration(
               gradient: const LinearGradient(

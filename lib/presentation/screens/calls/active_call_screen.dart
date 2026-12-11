@@ -49,9 +49,9 @@ class _ActiveCallScreenState extends ConsumerState<ActiveCallScreen> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final leftPadding = constraints.maxWidth >= 700 ? 120.0 : 28.0;
-        final stage = SizedBox(
+        final stage = ConstrainedBox(
           key: const ValueKey('in-call-keypad-space'),
-          height: 488,
+          constraints: const BoxConstraints(minHeight: 488),
           child: Stack(
             alignment: Alignment.center,
             children: [

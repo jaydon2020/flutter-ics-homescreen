@@ -27,7 +27,9 @@ class IncomingCallOverlay extends ConsumerWidget {
               final compact = constraints.maxWidth < 600;
               return Container(
                 key: const ValueKey('incoming-call-banner'),
-                height: call.hasWaitingCall ? 200 : 132,
+                constraints: BoxConstraints(
+                  minHeight: call.hasWaitingCall ? 200 : 132,
+                ),
                 padding: EdgeInsets.symmetric(
                   horizontal: compact ? 10 : 22,
                   vertical: 10,
@@ -53,11 +55,11 @@ class IncomingCallOverlay extends ConsumerWidget {
                   ],
                 ),
                 child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: Row(
-                        children: [
-                          _NotifierAction(
+                    Row(
+                      children: [
+                        _NotifierAction(
                             label: 'Decline',
                             icon: Icons.call_end_rounded,
                             color: AGLDemoColors.redProgressStrokeColor,
@@ -86,7 +88,6 @@ class IncomingCallOverlay extends ConsumerWidget {
                           ),
                         ],
                       ),
-                    ),
                     if (call.hasWaitingCall) ...[
                       const SizedBox(height: 8),
                       SizedBox(
@@ -221,9 +222,11 @@ class _NotifierAction extends StatelessWidget {
         key: ValueKey('incoming-${label.toLowerCase()}'),
         onTap: onPressed,
         borderRadius: BorderRadius.circular(20),
-        child: SizedBox(
-          width: compact ? 72 : 112,
-          height: 88,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minWidth: compact ? 72 : 112,
+            minHeight: 88,
+          ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

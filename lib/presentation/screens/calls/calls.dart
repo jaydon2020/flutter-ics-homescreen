@@ -875,21 +875,40 @@ class _DialView extends ConsumerWidget {
         ],
       );
     }
-    return Column(
-      children: [
-        Expanded(
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            child: suggestions,
-          ),
-        ),
-        numberArea,
-        const SizedBox(height: 4),
-        keypad,
-        const SizedBox(height: 16),
-        actions,
-        const SizedBox(height: 32),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxHeight < 680) {
+          return SingleChildScrollView(
+            child: Column(
+              children: [
+                suggestions,
+                numberArea,
+                const SizedBox(height: 4),
+                keypad,
+                const SizedBox(height: 16),
+                actions,
+                const SizedBox(height: 32),
+              ],
+            ),
+          );
+        }
+        return Column(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: suggestions,
+              ),
+            ),
+            numberArea,
+            const SizedBox(height: 4),
+            keypad,
+            const SizedBox(height: 16),
+            actions,
+            const SizedBox(height: 32),
+          ],
+        );
+      },
     );
   }
 }
