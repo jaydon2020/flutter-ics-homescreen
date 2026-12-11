@@ -133,9 +133,12 @@ class _BluetoothPairingRequestState
 
                       if (_inputError != null) ...[
                         const SizedBox(height: 12),
-                        Text(_inputError!,
-                            style: const TextStyle(
-                                color: Colors.orangeAccent, fontSize: 22)),
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(_inputError!,
+                              style: const TextStyle(
+                                  color: Colors.orangeAccent, fontSize: 22)),
+                        ),
                       ],
                       if (isInput || code != null) const SizedBox(height: 20),
 

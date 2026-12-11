@@ -561,7 +561,13 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                                 ]))));
               })),
       if (_unseenMessages)
-        TextButton(onPressed: _showLatest, child: const Text('New messages')),
+        Semantics(
+          liveRegion: true,
+          child: TextButton(
+            onPressed: _showLatest,
+            child: const Text('New messages'),
+          ),
+        ),
       const SizedBox(height: 12),
       if (thread.address.isEmpty)
         const Text('Reply unavailable: this message has no sender address.',

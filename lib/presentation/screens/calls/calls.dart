@@ -1165,11 +1165,14 @@ class _InlineError extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Text(
-                message,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  message,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white),
+                ),
               ),
             ),
             TextButton(onPressed: onRetry, child: const Text('Retry')),
