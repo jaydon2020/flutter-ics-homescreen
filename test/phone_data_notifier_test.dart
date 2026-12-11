@@ -16,6 +16,7 @@ class FakePbap extends Fake implements ObexBackend {
   String name = 'Alice';
   Future<void>? pullGate;
   final pullStarted = Completer<void>();
+  final targets = <String>[];
   @override
   String? get sessionPath => '/pbap';
   @override
@@ -41,6 +42,7 @@ class FakePbap extends Fake implements ObexBackend {
   @override
   Future<BlueZObexTransferResult> pullAllPhonebook(String targetFile,
       {Map<String, Object?> filters = const {}}) async {
+    targets.add(targetFile);
     if (folder == 'pb') {
       if (!pullStarted.isCompleted) pullStarted.complete();
       await pullGate;
@@ -119,6 +121,11 @@ void main() {
             state.contacts.firstOrNull?.name == 'Phone B');
     expect(await store.load('AA:AA'), isNull);
     expect((await store.load('BB:BB'))!.contacts.single.name, 'Phone B');
+    await container.read(phoneDataProvider.notifier).refreshRecents();
+    expect(next.targets, isNotEmpty);
+    for (final target in [...old.targets, ...next.targets]) {
+      expect(await File(target).exists(), isFalse);
+    }
   });
 
   test('permission denial retains only the selected phone cache', () async {

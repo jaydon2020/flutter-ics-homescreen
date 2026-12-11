@@ -294,24 +294,12 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
           await _saveContacts(cached, generation, backend);
           return;
         }
-        final target = '${directory.path}/contacts.vcf';
-        final file = File(target);
-        if (await file.exists()) await file.delete();
-        if (!_isCurrent(generation, backend)) return;
-        _transferSnapshots.clear();
-        final transfer = await backend.pullAllPhonebook(
-          target,
-          filters: const {
-            'Format': 'vcard30',
-            'Fields': ['FN', 'N', 'TEL', 'UID', 'PHOTO'],
-          },
-        );
-        await _waitForTransfer(
-          transfer,
-          backend: backend,
-          generation: generation,
-        );
-        final source = await readBoundedText(file, maxPhonebookBytes);
+        final source = await _pullPhonebook(
+            backend, generation, '${directory.path}/contacts.vcf',
+            filters: const {
+              'Format': 'vcard30',
+              'Fields': ['FN', 'N', 'TEL', 'UID', 'PHOTO'],
+            });
         validatePhonebook(source);
         if (source.trim().isEmpty && await backend.phonebookSize() != 0) {
           throw const FormatException('Received an incomplete phonebook');
@@ -448,13 +436,7 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
       throw StateError('Phone disconnected');
     }
     await backend.selectPhonebook('int', phonebook);
-    _transferSnapshots.clear();
-    final transfer = await backend.pullAllPhonebook(
-      target,
-      filters: const {'Format': 'vcard30'},
-    );
-    await _waitForTransfer(transfer, backend: backend, generation: generation);
-    final source = await readBoundedText(File(target), maxPhonebookBytes);
+    final source = await _pullPhonebook(backend, generation, target);
     final recents = await compute(parseVCardRecents, source);
     if (_isCurrent(generation, backend) &&
         RegExp('BEGIN:VCARD', caseSensitive: false).allMatches(source).length >
@@ -463,6 +445,39 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
           'Showing the first $maxRecentCalls calls per phonebook. Call history exceeds the supported limit.');
     }
     return recents;
+  }
+
+  Future<String> _pullPhonebook(
+      ObexBackend backend, int generation, String target,
+      {Map<String, Object?> filters = const {'Format': 'vcard30'}}) async {
+    final file = File(target);
+    BlueZObexTransferResult? transfer;
+    try {
+      if (await file.exists()) await file.delete();
+      if (!_isCurrent(generation, backend)) {
+        throw StateError('Phone disconnected');
+      }
+      _transferSnapshots.clear();
+      transfer = await backend.pullAllPhonebook(target, filters: filters);
+      await _waitForTransfer(transfer,
+          backend: backend, generation: generation);
+      return await readBoundedText(file, maxPhonebookBytes);
+    } catch (_) {
+      if (transfer != null) {
+        try {
+          await backend.cancelTransfer(transfer.transferPath);
+        } catch (_) {
+          // The completed/removed transfer or disconnected session may no longer exist.
+        }
+      }
+      rethrow;
+    } finally {
+      try {
+        if (await file.exists()) await file.delete();
+      } catch (_) {
+        debugPrint('Could not remove PBAP transfer file');
+      }
+    }
   }
 
   bool _transferFinished(BlueZObexTransferProps? props) =>
