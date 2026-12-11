@@ -696,29 +696,19 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
       if (adapter == null) throw StateError('Bluetooth adapter unavailable');
       await adapter.removeDevice(device.objectPath);
       _devices.remove(device.address);
-      try {
-        await ref.read(contactStoreProvider)?.remove(device.address);
-      } catch (error) {
-        if (kDebugMode) {
-          debugPrint(
-            'Bluetooth: Failed to delete cached contacts (${error.runtimeType})',
+      for (final cleaner in ref.read(bluetoothDeviceCacheCleanersProvider)) {
+        try {
+          await cleaner.remove(device.address);
+        } catch (error) {
+          if (kDebugMode) {
+            debugPrint(
+              'Bluetooth: Failed to delete ${cleaner.label} (${error.runtimeType})',
+            );
+          }
+          _reportError(
+            'Device was forgotten, but its ${cleaner.label} could not be deleted.',
           );
         }
-        _reportError(
-          'Device was forgotten, but its cached contacts could not be deleted.',
-        );
-      }
-      try {
-        await ref.read(messageStoreProvider)?.remove(device.address);
-      } catch (error) {
-        if (kDebugMode) {
-          debugPrint(
-            'Bluetooth: Failed to delete saved messages (${error.runtimeType})',
-          );
-        }
-        _reportError(
-          'Device was forgotten, but its saved messages could not be deleted.',
-        );
       }
       final connected = _devices.values.where((d) => d.connected).firstOrNull;
       if (connected == null) {
@@ -938,6 +928,25 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
 // ---------------------------------------------------------------------------
 // Provider
 // ---------------------------------------------------------------------------
+
+typedef BluetoothDeviceCacheCleaner = ({
+  String label,
+  Future<void> Function(String address) remove,
+});
+
+final bluetoothDeviceCacheCleanersProvider =
+    Provider<List<BluetoothDeviceCacheCleaner>>((ref) => [
+          (
+            label: 'cached contacts',
+            remove: (address) async =>
+                await ref.read(contactStoreProvider)?.remove(address),
+          ),
+          (
+            label: 'saved messages',
+            remove: (address) async =>
+                await ref.read(messageStoreProvider)?.remove(address),
+          ),
+        ]);
 
 final blueZClientFactoryProvider =
     Provider<BlueZClient Function()>((ref) => BlueZClient.new);
