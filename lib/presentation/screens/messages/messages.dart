@@ -435,12 +435,32 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                                   color: AGLDemoColors.periwinkleColor,
                                   fontSize: 17)),
                           if (thread.unreadCount > 0)
-                            CircleAvatar(
-                                radius: 15,
-                                backgroundColor: Colors.green,
-                                child: Text('${thread.unreadCount}',
-                                    style: const TextStyle(
-                                        color: Colors.white, fontSize: 16))),
+                            Semantics(
+                              label: '${thread.unreadCount} unread messages',
+                              excludeSemantics: true,
+                              child: Container(
+                                constraints: const BoxConstraints(
+                                  minWidth: 30,
+                                  minHeight: 30,
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 4,
+                                ),
+                                decoration: const BoxDecoration(
+                                  color: Colors.green,
+                                  shape: BoxShape.circle,
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(
+                                  '${thread.unreadCount}',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                  ),
+                                ),
+                              ),
+                            ),
                         ]),
                       ]))));
         });

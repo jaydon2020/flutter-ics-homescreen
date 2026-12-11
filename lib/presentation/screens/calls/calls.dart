@@ -128,8 +128,8 @@ class _PhoneStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ready = call.connected;
-    return SizedBox(
-      height: 72,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 72),
       child: Row(
         children: [
           Container(
@@ -219,7 +219,7 @@ class _SectionSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        height: 64,
+        constraints: const BoxConstraints(minHeight: 64),
         decoration: BoxDecoration(
           color: AGLDemoColors.backgroundInsetColor.withValues(alpha: .9),
           borderRadius: BorderRadius.circular(28),
@@ -676,8 +676,8 @@ class _DialView extends ConsumerWidget {
     final exactMatch = matches
         .where((match) => _dialMatchNumber(match.number) == normalized)
         .firstOrNull;
-    final numberArea = SizedBox(
-      height: 64,
+    final numberArea = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 64),
       child: Center(
         child: number.isEmpty
             ? const Text(
@@ -964,8 +964,8 @@ class _PhoneRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        height: 128,
-        padding: const EdgeInsets.symmetric(horizontal: 22),
+        constraints: const BoxConstraints(minHeight: 128),
+        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
         decoration: BoxDecoration(
           gradient: wifiGradient
               ? const LinearGradient(

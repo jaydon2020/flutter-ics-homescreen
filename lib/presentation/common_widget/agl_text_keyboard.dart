@@ -145,7 +145,10 @@ class _AglTextKeyboardState extends State<AglTextKeyboard> {
                     child: label == 'Backspace'
                         ? const Icon(Icons.backspace_outlined,
                             semanticLabel: 'Backspace', size: 32)
-                        : Text(label),
+                        : FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(label),
+                          ),
                   ),
                 ),
             ],

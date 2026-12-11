@@ -114,12 +114,16 @@ class _VirtualKeyboardState extends State<VirtualKeyboard> {
       child: Container(
         height: _rowHeight,
         child: Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
             child: Text(
-          widget.alwaysCaps
-              ? key.capsText!
-              : (isShiftEnabled ? key.capsText! : key.text!),
-          style: textStyle,
-        )),
+              widget.alwaysCaps
+                  ? key.capsText!
+                  : (isShiftEnabled ? key.capsText! : key.text!),
+              style: textStyle,
+            ),
+          ),
+        ),
       ),
     ));
   }
