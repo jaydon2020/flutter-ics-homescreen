@@ -41,12 +41,19 @@ void main() {
   test('late sync feedback from phone A does not modify phone B', () async {
     final store = _Store();
     final old = FakeMap()
+      ..removedTransfer = true
       ..inbox.add(BlueZObexMessageProps(
           objectPath: '/inbox/1',
           folder: 'inbox',
           senderAddress: '1234',
           timestamp: DateTime.now().toIso8601String(),
-          size: maxMessageBytes + 1));
+          size: maxMessageBytes + 1))
+      ..inbox.add(BlueZObexMessageProps(
+          objectPath: '/inbox/2',
+          folder: 'inbox',
+          senderAddress: '1234',
+          timestamp: DateTime.now().toIso8601String(),
+          size: 100));
     final gate = Completer<void>();
     final next = FakeMap()..openGate = gate.future;
     var opens = 0;
