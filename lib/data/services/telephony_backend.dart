@@ -96,7 +96,7 @@ class NativeTelephonyBackend implements TelephonyBackend {
 
   final PipeWireTelephonyClient _client;
   final String address;
-  final _controller = StreamController<TelephonySnapshot>.broadcast(sync: true);
+  final _controller = StreamController<TelephonySnapshot>.broadcast();
   final _subscriptions = <StreamSubscription<Object?>>[];
   TelephonySnapshot _current = const TelephonySnapshot(
     clientState: PipeWireTelephonyClientState.idle,
@@ -109,8 +109,17 @@ class NativeTelephonyBackend implements TelephonyBackend {
   @override
   TelephonySnapshot get current => _current;
 
+  Future<void> _cancelSubscriptions() async {
+    for (final subscription in _subscriptions) {
+      await subscription.cancel();
+    }
+    _subscriptions.clear();
+  }
+
   @override
   Future<void> connect() async {
+    if (_closed) throw StateError('Telephony backend is closed');
+    await _cancelSubscriptions();
     _subscriptions.add(_client.stateChanged.listen((_) => _emit()));
     _subscriptions.add(_client.gatewayAdded.listen((_) => _emit()));
     _subscriptions.add(_client.gatewayRemoved.listen((_) => _emit()));
@@ -122,6 +131,7 @@ class NativeTelephonyBackend implements TelephonyBackend {
       await _client.connect();
       _emit();
     } catch (error) {
+      await _cancelSubscriptions();
       _emit(error);
       rethrow;
     }
@@ -243,11 +253,11 @@ class NativeTelephonyBackend implements TelephonyBackend {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
-    for (final subscription in _subscriptions) {
-      await subscription.cancel();
+    try {
+      await _cancelSubscriptions();
+      await _client.close();
+    } finally {
+      await _controller.close();
     }
-    _subscriptions.clear();
-    await _client.close();
-    await _controller.close();
   }
 }
