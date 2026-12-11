@@ -50,15 +50,10 @@ class ContactStore {
   Future<void> _writes = Future.value();
 
   static ContactStore? forCurrentUser() {
-    final home = Platform.environment['HOME'];
-    final dataHome = Platform.environment['XDG_DATA_HOME'];
-    final root = dataHome != null && dataHome.isNotEmpty
-        ? dataHome
-        : home != null && home.isNotEmpty
-            ? '$home/.local/share'
-            : null;
-    if (root == null) return null;
-    return ContactStore(File('$root/flutter-ics-homescreen/contacts.json'));
+    final directory = phoneDataDirectory();
+    return directory == null
+        ? null
+        : ContactStore(File('${directory.path}/contacts.json'));
   }
 
   static String _key(String address) =>

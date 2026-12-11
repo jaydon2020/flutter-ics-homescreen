@@ -37,16 +37,10 @@ class MessageStore {
   Future<void> _writes = Future.value();
 
   static MessageStore? forCurrentUser() {
-    final home = Platform.environment['HOME'];
-    final dataHome = Platform.environment['XDG_DATA_HOME'];
-    final root = dataHome != null && dataHome.isNotEmpty
-        ? dataHome
-        : home != null && home.isNotEmpty
-            ? '$home/.local/share'
-            : null;
-    return root == null
+    final directory = phoneDataDirectory();
+    return directory == null
         ? null
-        : MessageStore(Directory('$root/flutter-ics-homescreen/messages'));
+        : MessageStore(Directory('${directory.path}/messages'));
   }
 
   File _file(String address) {

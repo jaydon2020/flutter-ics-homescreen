@@ -9,6 +9,28 @@ import 'phone_data_limits.dart';
 
 const _header = 'AGL-PHONE-CACHE:1:';
 
+Directory? phoneDataDirectory() {
+  final home = Platform.environment['HOME'];
+  final data = Platform.environment['XDG_DATA_HOME'];
+  final root = data != null && data.isNotEmpty
+      ? data
+      : home != null && home.isNotEmpty
+          ? '$home/.local/share'
+          : null;
+  return root == null ? null : Directory('$root/flutter-ics-homescreen');
+}
+
+Future<bool> _isEncrypted(File file) async {
+  final handle = await file.open();
+  try {
+    return ascii
+        .decode(await handle.read(_header.length), allowInvalid: true)
+        .startsWith('AGL-PHONE-CACHE:');
+  } finally {
+    await handle.close();
+  }
+}
+
 class PhoneCacheUnavailable implements Exception {
   const PhoneCacheUnavailable();
   @override
@@ -66,15 +88,8 @@ class _PhoneCacheKey {
   }
 
   static Future<List<int>> _load() async {
-    final home = Platform.environment['HOME'];
-    final data = Platform.environment['XDG_DATA_HOME'];
-    final root = data != null && data.isNotEmpty
-        ? data
-        : home == null
-            ? null
-            : '$home/.local/share';
-    if (root == null) throw const PhoneCacheUnavailable();
-    final directory = Directory('$root/flutter-ics-homescreen');
+    final directory = phoneDataDirectory();
+    if (directory == null) throw const PhoneCacheUnavailable();
     await directory.create(recursive: true);
     await _protect('700', directory.path);
     final lockFile = File('${directory.path}/.phone-cache-key.lock');
@@ -88,16 +103,7 @@ class _PhoneCacheKey {
         await for (final entry
             in directory.list(recursive: true, followLinks: false)) {
           if (entry is! File || !entry.path.endsWith('.json')) continue;
-          final handle = await entry.open();
-          try {
-            final prefix = ascii.decode(await handle.read(_header.length),
-                allowInvalid: true);
-            if (prefix.startsWith('AGL-PHONE-CACHE:')) {
-              throw const PhoneCacheUnavailable();
-            }
-          } finally {
-            await handle.close();
-          }
+          if (await _isEncrypted(entry)) throw const PhoneCacheUnavailable();
         }
         encoded = base64Encode(
             await (await AesGcm.with256bits().newSecretKey()).extractBytes());
@@ -152,15 +158,7 @@ class EncryptedPhoneCache {
   Future<void> migrate(File file, int maximumBytes, String context) async {
     await cleanInterrupted(file);
     if (!await file.exists()) return;
-    final handle = await file.open();
-    late String prefix;
-    try {
-      prefix =
-          ascii.decode(await handle.read(_header.length), allowInvalid: true);
-    } finally {
-      await handle.close();
-    }
-    if (!prefix.startsWith('AGL-PHONE-CACHE:')) {
+    if (!await _isEncrypted(file)) {
       try {
         await read(file, maximumBytes, context);
       } catch (_) {
@@ -171,9 +169,7 @@ class EncryptedPhoneCache {
   }
 
   Future<String> read(File file, int maximumBytes, String context) async {
-    final temporary = File('${file.path}.tmp');
-    // An interrupted older version may have left plaintext even without a main file.
-    if (await temporary.exists()) await temporary.delete();
+    await cleanInterrupted(file);
     final source = await readBoundedText(
         file, ((maximumBytes + 30) * 4 ~/ 3) + _header.length + 4);
     if (source.startsWith(_header)) {
