@@ -358,8 +358,11 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
         listing: phonebook.listing,
       );
     } catch (error) {
+      if (kDebugMode) {
+        debugPrint('Could not save cached contacts (${error.runtimeType})');
+      }
       if (_isCurrent(generation, backend)) {
-        _setError('Contacts loaded but could not be saved: $error');
+        _setError('Contacts loaded, but could not be saved.');
       }
     }
   }
@@ -480,8 +483,28 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
   }
 }
 
-String _friendlyError(Object error) =>
-    error.toString().replaceFirst(RegExp(r'^\w+(?:Exception|Error):\s*'), '');
+String _friendlyError(Object error) {
+  if (error is String) return error;
+  if (error is TimeoutException) {
+    return 'Request timed out. Check your phone and retry.';
+  }
+  if (error is FileSystemException) {
+    return 'Could not access local phone storage.';
+  }
+  if (error is FormatException) {
+    return 'Received unreadable phone data.';
+  }
+  if (error is ObexTransferException) {
+    return 'Bluetooth data transfer did not complete.';
+  }
+  final detail = error.toString().toLowerCase();
+  if (detail.contains('access denied') ||
+      detail.contains('permission denied') ||
+      detail.contains('not authorized')) {
+    return 'Access denied. Allow phonebook access on your phone and retry.';
+  }
+  return 'Check Bluetooth phone access and retry.';
+}
 
 final phoneDataProvider = NotifierProvider<PhoneDataNotifier, PhoneDataState>(
   PhoneDataNotifier.new,
