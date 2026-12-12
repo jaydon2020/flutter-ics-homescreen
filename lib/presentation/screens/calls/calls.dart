@@ -92,10 +92,6 @@ class _CallsPageState extends ConsumerState<CallsPage> {
                       const SizedBox(height: 12),
                       PhoneInlineError(
                         message: call.error ?? phone.error!,
-                        onRetry: () {
-                          ref.read(callStateProvider.notifier).retry();
-                          ref.read(phoneDataProvider.notifier).retry();
-                        },
                       ),
                     ],
                     const SizedBox(height: 24),
