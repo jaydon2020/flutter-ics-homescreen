@@ -324,7 +324,7 @@ class _ContactsViewState extends ConsumerState<_ContactsView> {
                                   style: const TextStyle(
                                     color: AGLDemoColors.jordyBlueColor,
                                     fontSize: 18,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.normal,
                                   ),
                                 ),
                               ),
@@ -522,7 +522,7 @@ class _DialView extends ConsumerWidget {
                                         style: const TextStyle(
                                           color: Colors.white,
                                           fontSize: 17,
-                                          fontWeight: FontWeight.w600,
+                                          fontWeight: FontWeight.normal,
                                         ),
                                       ),
                                       Text(
@@ -774,8 +774,8 @@ class _PhoneRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 22,
+                      fontWeight: FontWeight.normal,
                     ),
                   ),
                   const SizedBox(height: 5),
@@ -796,7 +796,7 @@ class _PhoneRow extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: AGLDemoColors.periwinkleColor,
-                            fontSize: 15,
+                            fontSize: 18,
                           ),
                         ),
                       ),
@@ -810,7 +810,7 @@ class _PhoneRow extends StatelessWidget {
                 meta!,
                 style: const TextStyle(
                   color: AGLDemoColors.periwinkleColor,
-                  fontSize: 14,
+                  fontSize: 16,
                 ),
               ),
               const SizedBox(width: 16),
@@ -864,7 +864,7 @@ class _InitialAvatar extends StatelessWidget {
           style: const TextStyle(
             color: Colors.white,
             fontSize: 22,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.normal,
           ),
         ),
       );

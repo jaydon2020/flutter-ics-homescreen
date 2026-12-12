@@ -364,18 +364,19 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
     final photo = contactsByNumber[_contactNumber(thread.address)]?.photo;
     final initials = Text(
       thread.name.trim().isEmpty ? '?' : thread.name.trim()[0].toUpperCase(),
-      style: const TextStyle(color: Colors.white, fontSize: 26),
+      style: const TextStyle(
+          color: Colors.white, fontSize: 22, fontWeight: FontWeight.normal),
     );
     return CircleAvatar(
-      radius: 30,
+      radius: 34,
       backgroundColor: const Color(0xFF244EAC),
       child: photo == null || photo.isEmpty
           ? initials
           : ClipOval(
               child: Image.memory(
                 photo,
-                width: 60,
-                height: 60,
+                width: 68,
+                height: 68,
                 fit: BoxFit.cover,
                 excludeFromSemantics: true,
                 errorBuilder: (_, __, ___) => initials,
@@ -508,8 +509,9 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                       color: Colors.white,
-                                      fontSize: 26,
-                                      fontWeight: FontWeight.bold)),
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.normal)),
+                              const SizedBox(height: 5),
                               Text(
                                   thread.latest.body ??
                                       thread.latest.props.subject,
@@ -517,43 +519,47 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
                                       color: AGLDemoColors.periwinkleColor,
-                                      fontSize: 20)),
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.normal)),
                             ])),
-                        Column(children: [
-                          Text(
-                              DateFormat('MMM d, HH:mm')
-                                  .format(thread.latest.time),
-                              style: const TextStyle(
-                                  color: AGLDemoColors.periwinkleColor,
-                                  fontSize: 17)),
-                          if (thread.unreadCount > 0)
-                            Semantics(
-                              label: '${thread.unreadCount} unread messages',
-                              excludeSemantics: true,
-                              child: Container(
-                                constraints: const BoxConstraints(
-                                  minWidth: 30,
-                                  minHeight: 30,
-                                ),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: const BoxDecoration(
-                                  color: Colors.green,
-                                  shape: BoxShape.circle,
-                                ),
-                                alignment: Alignment.center,
-                                child: Text(
-                                  '${thread.unreadCount}',
+                        Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                  DateFormat('MMM d, HH:mm')
+                                      .format(thread.latest.time),
                                   style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 16,
+                                      color: AGLDemoColors.periwinkleColor,
+                                      fontSize: 16)),
+                              if (thread.unreadCount > 0)
+                                Semantics(
+                                  label:
+                                      '${thread.unreadCount} unread messages',
+                                  excludeSemantics: true,
+                                  child: Container(
+                                    constraints: const BoxConstraints(
+                                      minWidth: 30,
+                                      minHeight: 30,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.green,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      '${thread.unreadCount}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 16,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ),
-                        ]),
+                            ]),
                       ]))));
         },
       ),
@@ -571,7 +577,10 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(thread.name,
-              style: const TextStyle(color: Colors.white, fontSize: 26)),
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.normal)),
           Text(thread.address,
               style: const TextStyle(
                   color: AGLDemoColors.periwinkleColor, fontSize: 18)),

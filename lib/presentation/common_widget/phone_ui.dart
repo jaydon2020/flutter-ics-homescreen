@@ -43,8 +43,8 @@ class PhoneAppHeader extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 32,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 28,
+                  fontWeight: FontWeight.normal,
                 ),
               ),
             ),
@@ -76,8 +76,8 @@ class PhoneAppHeader extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                             color: statusColor,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600),
+                            fontSize: 16,
+                            fontWeight: FontWeight.normal),
                       ),
                     ),
                   ],
@@ -160,8 +160,8 @@ class PhoneSegmentedTabs<T> extends StatelessWidget {
                                       color: value == selected
                                           ? Colors.white
                                           : AGLDemoColors.periwinkleColor,
-                                      fontSize: 26,
-                                      fontWeight: FontWeight.w600,
+                                      fontSize: 22,
+                                      fontWeight: FontWeight.normal,
                                     ),
                                   ),
                                 ),
@@ -212,7 +212,10 @@ class PhoneSearchRefreshBar extends StatelessWidget {
                 enableInteractiveSelection: false,
                 onTap: onTapField,
                 onChanged: onChanged,
-                style: const TextStyle(color: Colors.white, fontSize: 24),
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 20,
+                    fontWeight: FontWeight.normal),
                 decoration: InputDecoration(
                   constraints: const BoxConstraints(minHeight: 80),
                   contentPadding:
@@ -313,7 +316,7 @@ class PhoneEmptyState extends StatelessWidget {
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 24,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.normal,
               ),
             ),
             const SizedBox(height: 8),
@@ -511,7 +514,7 @@ Future<String?> showPhoneNumberPickerDialog({
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 28,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.normal,
                               ),
                             ),
                           ),
@@ -563,7 +566,7 @@ Future<String?> showPhoneNumberPickerDialog({
                                               style: const TextStyle(
                                                 color: Colors.white,
                                                 fontSize: 22,
-                                                fontWeight: FontWeight.w500,
+                                                fontWeight: FontWeight.normal,
                                               ),
                                             ),
                                           ),
@@ -600,7 +603,7 @@ Future<String?> showPhoneNumberPickerDialog({
                         ),
                         textStyle: const TextStyle(
                           fontSize: 24,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: FontWeight.normal,
                         ),
                       ),
                       onPressed: () => Navigator.pop(context),
