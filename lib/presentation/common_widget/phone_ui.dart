@@ -11,7 +11,7 @@ class PhoneAppHeader extends StatelessWidget {
   });
 
   final IconData icon;
-  final String? deviceName;
+  final String deviceName;
   final bool ready;
   final String statusLabel;
 
@@ -36,9 +36,7 @@ class PhoneAppHeader extends StatelessWidget {
             const SizedBox(width: 16),
             Expanded(
               child: Text(
-                deviceName?.trim().isNotEmpty == true
-                    ? deviceName!
-                    : 'No phone connected',
+                deviceName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -89,94 +87,6 @@ class PhoneAppHeader extends StatelessWidget {
       );
     });
   }
-}
-
-class PhoneSegmentedTabs<T> extends StatelessWidget {
-  const PhoneSegmentedTabs({
-    required this.values,
-    required this.selected,
-    required this.labelOf,
-    required this.keyPrefix,
-    required this.onChanged,
-    super.key,
-  });
-
-  final List<T> values;
-  final T selected;
-  final String Function(T value) labelOf;
-  final String keyPrefix;
-  final ValueChanged<T> onChanged;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        constraints: const BoxConstraints(minHeight: 88),
-        decoration: BoxDecoration(
-          color: AGLDemoColors.backgroundInsetColor.withValues(alpha: .9),
-          borderRadius: BorderRadius.circular(28),
-        ),
-        padding: const EdgeInsets.all(6),
-        child: LayoutBuilder(builder: (context, constraints) {
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minWidth: constraints.maxWidth),
-              child: IntrinsicWidth(
-                child: Row(
-                  children: [
-                    for (final value in values)
-                      Expanded(
-                        child: AnimatedContainer(
-                          duration: MediaQuery.disableAnimationsOf(context)
-                              ? Duration.zero
-                              : const Duration(milliseconds: 160),
-                          decoration: BoxDecoration(
-                            color: value == selected
-                                ? AGLDemoColors.buttonFillEnabledColor
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(22),
-                          ),
-                          child: Material(
-                            type: MaterialType.transparency,
-                            child: Semantics(
-                              button: true,
-                              selected: value == selected,
-                              child: InkWell(
-                                key: ValueKey(
-                                    '$keyPrefix-${labelOf(value).toLowerCase()}'),
-                                borderRadius: BorderRadius.circular(22),
-                                onTap: () => onChanged(value),
-                                child: Container(
-                                  constraints:
-                                      const BoxConstraints(minHeight: 76),
-                                  alignment: Alignment.center,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 16),
-                                  child: Text(
-                                    labelOf(value),
-                                    textAlign: TextAlign.center,
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    style: TextStyle(
-                                      color: value == selected
-                                          ? Colors.white
-                                          : AGLDemoColors.periwinkleColor,
-                                      fontSize: 22,
-                                      fontWeight: FontWeight.normal,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }),
-      );
 }
 
 class PhoneSearchRefreshBar extends StatelessWidget {

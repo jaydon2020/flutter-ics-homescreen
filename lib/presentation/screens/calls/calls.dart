@@ -4,6 +4,7 @@ import 'package:flutter_ics_homescreen/presentation/common_widget/phone_ui.dart'
 import 'package:intl/intl.dart';
 
 import 'call_avatar.dart';
+import 'package:flutter_ics_homescreen/presentation/screens/media/segmented_buttons.dart';
 
 enum _PhoneSection { recents, contacts, dial }
 
@@ -59,7 +60,7 @@ class _CallsPageState extends ConsumerState<CallsPage> {
                   children: [
                     PhoneAppHeader(
                       icon: Icons.phone_rounded,
-                      deviceName: phone.deviceName,
+                      deviceName: phone.deviceName ?? 'Phone',
                       ready: call.connected,
                       statusLabel: call.connected
                           ? 'Ready'
@@ -67,17 +68,26 @@ class _CallsPageState extends ConsumerState<CallsPage> {
                               ? 'Disconnected'
                               : 'Calls unavailable',
                     ),
-                    const SizedBox(height: 24),
-                    PhoneSegmentedTabs<_PhoneSection>(
-                      values: _PhoneSection.values,
-                      selected: _section,
-                      labelOf: (section) =>
-                          section.name[0].toUpperCase() +
-                          section.name.substring(1),
-                      keyPrefix: 'phone-tab',
-                      onChanged: (section) =>
-                          setState(() => _section = section),
-                    ),
+                    LayoutBuilder(builder: (context, constraints) {
+                      return SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: ConstrainedBox(
+                          constraints:
+                              BoxConstraints(minWidth: constraints.maxWidth),
+                          child: SegmentedButtons(
+                            navItems: const ['Recents', 'Contacts', 'Dial'],
+                            selectedNav: const [
+                              'Recents',
+                              'Contacts',
+                              'Dial'
+                            ][_section.index],
+                            onChanged: (label) => setState(() => _section =
+                                _PhoneSection.values.firstWhere((section) =>
+                                    section.name == label.toLowerCase())),
+                          ),
+                        ),
+                      );
+                    }),
                     if (call.error != null || phone.error != null) ...[
                       const SizedBox(height: 12),
                       PhoneInlineError(

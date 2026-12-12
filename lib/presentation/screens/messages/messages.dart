@@ -1,3 +1,4 @@
+import 'package:flutter_ics_homescreen/presentation/screens/media/segmented_buttons.dart';
 import 'package:flutter_ics_homescreen/export.dart';
 import 'package:flutter_ics_homescreen/presentation/common_widget/agl_text_keyboard.dart';
 import 'package:flutter_ics_homescreen/presentation/common_widget/phone_ui.dart';
@@ -235,7 +236,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                     ),
                     PhoneAppHeader(
                       icon: Icons.message_rounded,
-                      deviceName: state.deviceName,
+                      deviceName: state.deviceName ?? 'Message',
                       ready: state.status == MessagesConnectionStatus.connected,
                       statusLabel: switch (state.status) {
                         MessagesConnectionStatus.connected => 'Connected',
@@ -246,24 +247,28 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                       },
                     ),
                     if (thread == null) ...[
-                      const SizedBox(height: 24),
-                      PhoneSegmentedTabs<MessageFolder>(
-                        values: const [
-                          MessageFolder.inbox,
-                          MessageFolder.sent,
-                          MessageFolder.all,
-                        ],
-                        selected: state.folder,
-                        labelOf: (folder) => switch (folder) {
-                          MessageFolder.inbox => 'Inbox',
-                          MessageFolder.sent => 'Sent',
-                          MessageFolder.all => 'All',
-                        },
-                        keyPrefix: 'messages-tab',
-                        onChanged: (folder) => ref
-                            .read(messagesProvider.notifier)
-                            .setFolder(folder),
-                      ),
+                      LayoutBuilder(builder: (context, constraints) {
+                        return SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: ConstrainedBox(
+                            constraints:
+                                BoxConstraints(minWidth: constraints.maxWidth),
+                            child: SegmentedButtons(
+                              navItems: const ['Inbox', 'Sent', 'All'],
+                              selectedNav: const [
+                                'Inbox',
+                                'Sent',
+                                'All'
+                              ][state.folder.index],
+                              onChanged: (label) => ref
+                                  .read(messagesProvider.notifier)
+                                  .setFolder(MessageFolder.values.firstWhere(
+                                      (folder) =>
+                                          folder.name == label.toLowerCase())),
+                            ),
+                          ),
+                        );
+                      }),
                     ],
                     if (state.error != null) ...[
                       const SizedBox(height: 12),
