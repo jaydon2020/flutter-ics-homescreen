@@ -395,7 +395,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
     }
     final showLoadMore = state.hasMoreMessages &&
         state.status == MessagesConnectionStatus.connected;
-    final itemCount = threads.length + (showLoadMore ? 1 : 0);
+    final itemCount = threads.length + 1;
     return PhoneScrollView(
       itemCount: itemCount,
       builder: (context, controller) => ListView.separated(
@@ -404,7 +404,23 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
         itemCount: itemCount,
         separatorBuilder: (context, index) => const SizedBox(height: 10),
         itemBuilder: (context, index) {
-          if (showLoadMore && index == threads.length) {
+          if (index == threads.length) {
+            if (!showLoadMore) {
+              final count = state.totalCount > 0
+                  ? state.totalCount
+                  : threads.fold<int>(0, (sum, t) => sum + t.messages.length);
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: Text(
+                  'All messages loaded (total $count messages).',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: AGLDemoColors.periwinkleColor,
+                    fontSize: 16,
+                  ),
+                ),
+              );
+            }
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Column(
@@ -424,7 +440,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                     height: 130,
                     width: 501,
                     text: state.loadingMore
-                        ? 'Loading more messages…'
+                        ? 'Loading...'
                         : 'Load more messages',
                     onTap: () {
                       if (state.syncing || state.loadingMore) return;
@@ -630,63 +646,86 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
       if (thread.address.isEmpty)
         const Text('Reply unavailable: this message has no sender address.',
             style: TextStyle(color: Colors.orangeAccent, fontSize: 20)),
-      Row(children: [
-        Expanded(
-          child: Semantics(
-            textField: true,
-            enabled: thread.address.isNotEmpty,
-            label: 'Reply message',
-            value: _draft.text,
-            hint: 'Tap to type a reply',
-            child: InkWell(
-                onTap: thread.address.isEmpty
-                    ? null
-                    : () => _setKeyboardOpen(true),
-                child: ExcludeSemantics(
-                  child: Container(
-                      padding: const EdgeInsets.all(18),
-                      constraints: const BoxConstraints(minHeight: 70),
-                      decoration: BoxDecoration(
-                          color: AGLDemoColors.resolutionBlueColor,
-                          borderRadius: BorderRadius.circular(16),
-                          border:
-                              Border.all(color: AGLDemoColors.periwinkleColor)),
-                      child: Text(
-                          _draft.text.isEmpty
-                              ? 'Tap to type a reply...'
-                              : '${_draft.text}${_keyboardOpen ? '│' : ''}',
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: _draft.text.isEmpty
-                                  ? AGLDemoColors.periwinkleColor
-                                  : Colors.white,
-                              fontSize: 23))),
-                )),
-          ),
-        ),
-        IconButton(
-            tooltip: 'Clear reply',
-            onPressed:
-                _draft.text.isEmpty ? null : () => setState(_draft.clear),
-            icon: const Icon(Icons.clear, color: Colors.white, size: 30)),
-        IconButton(
-            tooltip: state.sending ? 'Sending reply' : 'Send reply',
-            onPressed: _draft.text.trim().isEmpty ||
-                    state.sending ||
-                    thread.address.isEmpty
-                ? null
-                : _send,
-            icon: state.sending
-                ? const SizedBox(
-                    width: 28,
-                    height: 28,
-                    child: CircularProgressIndicator(
-                      semanticsLabel: 'Sending reply',
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Semantics(
+                textField: true,
+                enabled: thread.address.isNotEmpty,
+                label: 'Reply message',
+                value: _draft.text,
+                hint: 'Tap to type a reply',
+                child: InkWell(
+                    onTap: thread.address.isEmpty
+                        ? null
+                        : () => _setKeyboardOpen(true),
+                    child: ExcludeSemantics(
+                      child: Container(
+                          padding: const EdgeInsets.all(18),
+                          constraints: const BoxConstraints(minHeight: 70),
+                          decoration: BoxDecoration(
+                              color: AGLDemoColors.resolutionBlueColor,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                  color: AGLDemoColors.periwinkleColor)),
+                          child: Text(
+                              _draft.text.isEmpty
+                                  ? 'Tap to type a reply...'
+                                  : '${_draft.text}${_keyboardOpen ? '│' : ''}',
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: _draft.text.isEmpty
+                                      ? AGLDemoColors.periwinkleColor
+                                      : Colors.white,
+                                  fontSize: 23))),
+                    )),
+              ),
+            ),
+            const SizedBox(width: 12),
+            IconButton(
+              tooltip: 'Clear reply',
+              constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
+              padding: const EdgeInsets.all(12),
+              onPressed:
+                  _draft.text.isEmpty ? null : () => setState(_draft.clear),
+              icon: const Icon(Icons.clear, color: Colors.white, size: 30),
+            ),
+            const SizedBox(width: 12),
+            IconButton(
+              tooltip: state.sending ? 'Sending reply' : 'Send reply',
+              constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
+              padding: const EdgeInsets.all(14),
+              style: IconButton.styleFrom(
+                backgroundColor: AGLDemoColors.resolutionBlueColor,
+                shape: const CircleBorder(),
+              ),
+              onPressed: _draft.text.trim().isEmpty ||
+                      state.sending ||
+                      thread.address.isEmpty
+                  ? null
+                  : _send,
+              icon: state.sending
+                  ? const SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: CircularProgressIndicator(
+                        semanticsLabel: 'Sending reply',
+                      ),
+                    )
+                  : const Icon(
+                      Icons.send_rounded,
+                      color: Colors.greenAccent,
+                      size: 32,
                     ),
-                  )
-                : const Icon(Icons.send, color: Colors.greenAccent, size: 34)),
-      ]),
+            ),
+            const SizedBox(width: 12),
+          ],
+        ),
+      ),
       if (_keyboardOpen)
         Container(
             key: _replyKeyboard,
