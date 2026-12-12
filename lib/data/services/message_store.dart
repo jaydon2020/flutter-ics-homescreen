@@ -4,44 +4,30 @@ import 'dart:isolate';
 
 import 'package:flutter_ics_homescreen/data/models/message_models.dart';
 import 'phone_data_limits.dart';
-import 'encrypted_phone_cache.dart';
+import 'phone_cache.dart';
 
 Future<dynamic> _decodeJson(String source) =>
     Isolate.run(() => jsonDecode(source));
 
 /// Private, atomic snapshots, isolated by Bluetooth address.
 class MessageStore {
-  MessageStore(
-    this.directory, {
-    this.cache = const EncryptedPhoneCache(),
-    void Function(String)? onError,
-  }) : _onError = onError {
-    _writes = _migrateLegacy().catchError((Object _) {
-      _onError?.call('Could not inspect legacy message caches.');
+  MessageStore(this.directory, {void Function(String)? onError}) {
+    _writes = _removeInterruptedWrites().catchError((Object _) {
+      onError?.call('Could not remove interrupted message cache writes.');
     });
   }
 
-  final void Function(String)? _onError;
-
-  Future<void> _migrateLegacy() async {
+  Future<void> _removeInterruptedWrites() async {
     if (!await directory.exists()) return;
     await for (final entry in directory.list(followLinks: false)) {
-      if (entry is! File) continue;
-      if (entry.path.endsWith('.json.tmp')) {
-        if (await entry.exists()) await entry.delete();
-      } else if (entry.path.endsWith('.json')) {
-        try {
-          await cache.migrate(entry, maxMessageCacheBytes,
-              'messages/${entry.uri.pathSegments.last}');
-        } catch (_) {
-          _onError?.call(
-              'Legacy message cache could not be migrated to secure storage.');
-        }
+      if (entry is File &&
+          entry.path.endsWith('.json.tmp') &&
+          await entry.exists()) {
+        await entry.delete();
       }
     }
   }
 
-  final EncryptedPhoneCache cache;
   final Directory directory;
   Future<void> _writes = Future.value();
 
@@ -60,10 +46,8 @@ class MessageStore {
 
   Future<List<MessageItem>> load(String address) => _queue(() async {
         final file = _file(address);
-        await cache.cleanInterrupted(file);
-        if (!await file.exists()) return <MessageItem>[];
-        final source = await cache.read(
-            file, maxMessageCacheBytes, 'messages/${file.uri.pathSegments.last}');
+        final source = await readPhoneCache(file, maxMessageCacheBytes);
+        if (source == null) return <MessageItem>[];
         final decoded = await _decodeJson(source);
         if (decoded is! Map) {
           throw const FormatException('Message cache is corrupted');
@@ -125,7 +109,7 @@ class MessageStore {
   Future<void> _write(String address, List<MessageItem> messages) async {
     final source = _encode(address, messages);
     final file = _file(address);
-    await cache.write(file, source, 'messages/${file.uri.pathSegments.last}');
+    await writePhoneCache(file, source);
   }
 
   List<MessageItem> _latest(List<MessageItem> items) {
@@ -152,7 +136,7 @@ class MessageStore {
     }
     return _queue(() async {
       final file = _file(address);
-      await cache.write(file, source, 'messages/${file.uri.pathSegments.last}');
+      await writePhoneCache(file, source);
     });
   }
 

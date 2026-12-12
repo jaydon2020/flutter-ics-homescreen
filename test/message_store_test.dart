@@ -1,4 +1,3 @@
-import 'helpers/phone_cache.dart';
 import 'package:flutter_ics_homescreen/data/services/phone_data_limits.dart';
 import 'dart:io';
 import 'dart:convert';
@@ -13,7 +12,7 @@ void main() {
     final directory =
         await Directory.systemTemp.createTemp('agl-message-retention-');
     addTearDown(() => directory.delete(recursive: true));
-    final store = MessageStore(directory, cache: testPhoneCache);
+    final store = MessageStore(directory);
     final now = DateTime.now();
     final recent = MessageItem(
         props: BlueZObexMessageProps(
@@ -42,7 +41,7 @@ void main() {
     final directory =
         await Directory.systemTemp.createTemp('agl-message-count-');
     addTearDown(() => directory.delete(recursive: true));
-    final store = MessageStore(directory, cache: testPhoneCache);
+    final store = MessageStore(directory);
     final items = [
       for (final folder in ['inbox', 'sent'])
         for (var i = 0; i < maxMessagesPerFolder + 5; i++)
@@ -56,8 +55,7 @@ void main() {
               body: 'old message $i')
     ];
     await store.save('AA:BB', items);
-    final cached =
-        await MessageStore(directory, cache: testPhoneCache).load('AA:BB');
+    final cached = await MessageStore(directory).load('AA:BB');
     expect(cached, hasLength(maxMessagesPerFolder * 2));
     expect(
         cached.where((item) => item.outgoing), hasLength(maxMessagesPerFolder));
@@ -73,7 +71,7 @@ void main() {
     final directory =
         await Directory.systemTemp.createTemp('agl-message-store-test-');
     addTearDown(() => directory.delete(recursive: true));
-    final store = MessageStore(directory, cache: testPhoneCache);
+    final store = MessageStore(directory);
     final item = MessageItem(
         props: BlueZObexMessageProps(
             objectPath: '/session/message1',
@@ -84,7 +82,7 @@ void main() {
         body: 'José\n世界');
     await store.save('AA:BB', [item]);
     await store.save('CC:DD', [item.copyWith(body: 'Phone B')]);
-    final reopened = MessageStore(directory, cache: testPhoneCache);
+    final reopened = MessageStore(directory);
     expect((await reopened.load('aa:bb')).single.body, 'José\n世界');
     if (Platform.isLinux) {
       expect((await File('${directory.path}/aabb.json').stat()).mode & 0x1ff,

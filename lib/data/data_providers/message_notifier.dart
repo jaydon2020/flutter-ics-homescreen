@@ -12,7 +12,6 @@ import 'package:flutter_ics_homescreen/data/services/bmessage_codec.dart';
 import 'package:flutter_ics_homescreen/data/services/map_obex_backend.dart';
 import 'package:flutter_ics_homescreen/data/services/obex_transfer.dart';
 import 'package:flutter_ics_homescreen/data/services/message_store.dart';
-import 'package:flutter_ics_homescreen/data/services/encrypted_phone_cache.dart';
 import 'package:flutter_ics_homescreen/data/services/phone_data_limits.dart';
 
 final mapObexBackendFactoryProvider =
@@ -278,9 +277,7 @@ class MessageNotifier extends Notifier<MessagesState> {
     } catch (error) {
       _report(
           generation,
-          error is PhoneCacheUnavailable
-              ? 'Messages are available but cannot be saved. Unlock secure storage and try Refresh.'
-              : 'Messages are available, but could not be saved. Check free storage and try Refresh.',
+          'Messages are available, but could not be saved. Check free storage and try Refresh.',
           error);
     }
   }
