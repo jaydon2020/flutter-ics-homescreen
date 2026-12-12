@@ -4,16 +4,14 @@ import 'package:flutter_ics_homescreen/core/constants/colors.dart';
 class PhoneAppHeader extends StatelessWidget {
   const PhoneAppHeader({
     required this.icon,
-    required this.title,
-    required this.subtitle,
+    required this.deviceName,
     required this.ready,
     required this.statusLabel,
     super.key,
   });
 
   final IconData icon;
-  final String title;
-  final String subtitle;
+  final String? deviceName;
   final bool ready;
   final String statusLabel;
 
@@ -21,80 +19,75 @@ class PhoneAppHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final statusColor =
         ready ? AGLDemoColors.greenColor : AGLDemoColors.periwinkleColor;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 72),
-      child: Row(
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: AGLDemoColors.resolutionBlueColor,
-              borderRadius: BorderRadius.circular(18),
+    return LayoutBuilder(builder: (context, constraints) {
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 80),
+        child: Row(
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: AGLDemoColors.resolutionBlueColor,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Icon(icon, color: AGLDemoColors.jordyBlueColor, size: 32),
             ),
-            child: Icon(
-              icon,
-              color: AGLDemoColors.jordyBlueColor,
-              size: 30,
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w600,
-                  ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                deviceName?.trim().isNotEmpty == true
+                    ? deviceName!
+                    : 'No phone connected',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 32,
+                  fontWeight: FontWeight.w600,
                 ),
-                Text(
-                  subtitle,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AGLDemoColors.periwinkleColor,
-                    fontSize: 14,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-          const SizedBox(width: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(
-              color: statusColor.withValues(alpha: .12),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  ready
-                      ? Icons.bluetooth_connected_rounded
-                      : Icons.bluetooth_disabled_rounded,
-                  size: 19,
-                  color: statusColor,
+            const SizedBox(width: 16),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth * .45),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(18),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  statusLabel,
-                  style: TextStyle(
-                    color: statusColor,
-                    fontWeight: FontWeight.w600,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      ready
+                          ? Icons.bluetooth_connected_rounded
+                          : Icons.bluetooth_disabled_rounded,
+                      size: 24,
+                      color: statusColor,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        statusLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: statusColor,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
-        ],
-      ),
-    );
+          ],
+        ),
+      );
+    });
   }
 }
 
@@ -116,56 +109,73 @@ class PhoneSegmentedTabs<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        constraints: const BoxConstraints(minHeight: 64),
+        constraints: const BoxConstraints(minHeight: 88),
         decoration: BoxDecoration(
           color: AGLDemoColors.backgroundInsetColor.withValues(alpha: .9),
           borderRadius: BorderRadius.circular(28),
         ),
         padding: const EdgeInsets.all(6),
-        child: Row(
-          children: [
-            for (final value in values)
-              Expanded(
-                child: AnimatedContainer(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 160),
-                  decoration: BoxDecoration(
-                    color: value == selected
-                        ? AGLDemoColors.buttonFillEnabledColor
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(22),
-                  ),
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: Semantics(
-                      button: true,
-                      selected: value == selected,
-                      child: InkWell(
-                        key: ValueKey('$keyPrefix-${labelOf(value).toLowerCase()}'),
-                        borderRadius: BorderRadius.circular(22),
-                        onTap: () => onChanged(value),
-                        child: Container(
-                          constraints: const BoxConstraints(minHeight: 52),
-                          alignment: Alignment.center,
-                          child: Text(
-                            labelOf(value),
-                            style: TextStyle(
-                              color: value == selected
-                                  ? Colors.white
-                                  : AGLDemoColors.periwinkleColor,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
+        child: LayoutBuilder(builder: (context, constraints) {
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: constraints.maxWidth),
+              child: IntrinsicWidth(
+                child: Row(
+                  children: [
+                    for (final value in values)
+                      Expanded(
+                        child: AnimatedContainer(
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 160),
+                          decoration: BoxDecoration(
+                            color: value == selected
+                                ? AGLDemoColors.buttonFillEnabledColor
+                                : Colors.transparent,
+                            borderRadius: BorderRadius.circular(22),
+                          ),
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: Semantics(
+                              button: true,
+                              selected: value == selected,
+                              child: InkWell(
+                                key: ValueKey(
+                                    '$keyPrefix-${labelOf(value).toLowerCase()}'),
+                                borderRadius: BorderRadius.circular(22),
+                                onTap: () => onChanged(value),
+                                child: Container(
+                                  constraints:
+                                      const BoxConstraints(minHeight: 76),
+                                  alignment: Alignment.center,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 16),
+                                  child: Text(
+                                    labelOf(value),
+                                    textAlign: TextAlign.center,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: TextStyle(
+                                      color: value == selected
+                                          ? Colors.white
+                                          : AGLDemoColors.periwinkleColor,
+                                      fontSize: 26,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
+                  ],
                 ),
               ),
-          ],
-        ),
+            ),
+          );
+        }),
       );
 }
 
@@ -202,26 +212,40 @@ class PhoneSearchRefreshBar extends StatelessWidget {
                 enableInteractiveSelection: false,
                 onTap: onTapField,
                 onChanged: onChanged,
-                style: const TextStyle(color: Colors.white, fontSize: 18),
+                style: const TextStyle(color: Colors.white, fontSize: 24),
                 decoration: InputDecoration(
+                  constraints: const BoxConstraints(minHeight: 80),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
                   hintText: hintText,
                   hintStyle: const TextStyle(
                     color: AGLDemoColors.periwinkleColor,
                   ),
-                  prefixIcon: const Icon(
-                    Icons.search_rounded,
-                    color: AGLDemoColors.jordyBlueColor,
+                  prefixIconConstraints:
+                      const BoxConstraints(minWidth: 64, minHeight: 64),
+                  suffixIconConstraints:
+                      const BoxConstraints(minWidth: 64, minHeight: 64),
+                  prefixIcon: IconButton(
+                    tooltip: hintText,
+                    onPressed: onTapField,
+                    constraints:
+                        const BoxConstraints(minWidth: 64, minHeight: 64),
+                    icon: const Icon(Icons.search_rounded,
+                        size: 32, color: AGLDemoColors.jordyBlueColor),
                   ),
                   suffixIcon: controller.text.isEmpty
                       ? null
                       : IconButton(
                           tooltip: 'Clear search',
+                          constraints:
+                              const BoxConstraints(minWidth: 64, minHeight: 64),
                           onPressed: () {
                             controller.clear();
                             onChanged('');
                           },
                           icon: const Icon(
                             Icons.close_rounded,
+                            size: 32,
                             color: AGLDemoColors.periwinkleColor,
                           ),
                         ),
@@ -235,16 +259,20 @@ class PhoneSearchRefreshBar extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 16),
           IconButton(
             tooltip: refreshTooltip,
-            constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
+            constraints: const BoxConstraints(minWidth: 64, minHeight: 64),
             onPressed: refreshing ? null : onRefresh,
             icon: refreshing
-                ? const SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                ? SizedBox(
+                    width: 32,
+                    height: 32,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        value: MediaQuery.disableAnimationsOf(context)
+                            ? .5
+                            : null),
                   )
                 : const Icon(
                     Icons.refresh_rounded,

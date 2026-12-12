@@ -235,8 +235,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                     ),
                     PhoneAppHeader(
                       icon: Icons.message_rounded,
-                      title: 'Messages',
-                      subtitle: state.deviceName ?? 'No phone connected',
+                      deviceName: state.deviceName,
                       ready: state.status == MessagesConnectionStatus.connected,
                       statusLabel: switch (state.status) {
                         MessagesConnectionStatus.connected => 'Connected',
@@ -247,7 +246,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                       },
                     ),
                     if (thread == null) ...[
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 24),
                       PhoneSegmentedTabs<MessageFolder>(
                         values: const [
                           MessageFolder.inbox,
@@ -276,22 +275,8 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                                 : ref.read(messagesProvider.notifier).retry(),
                       ),
                     ],
-                    if (state.syncing) ...[
-                      const SizedBox(height: 12),
-                      const LinearProgressIndicator(),
-                      Padding(
-                        padding: const EdgeInsets.only(top: 6),
-                        child: Text(
-                          'Saving messages: ${state.loadedCount} / ${state.totalCount}',
-                          style: const TextStyle(
-                            color: AGLDemoColors.periwinkleColor,
-                            fontSize: 16,
-                          ),
-                        ),
-                      ),
-                    ],
                     if (thread == null) ...[
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 24),
                       PhoneSearchRefreshBar(
                         controller: _searchController,
                         hintText: 'Search messages',
@@ -313,7 +298,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                                 : ref.read(messagesProvider.notifier).retry(),
                       ),
                     ],
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
                     Expanded(
                       child: thread != null
                           ? _conversation(state, thread, contactsByNumber)

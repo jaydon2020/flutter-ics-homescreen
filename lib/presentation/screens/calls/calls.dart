@@ -59,8 +59,7 @@ class _CallsPageState extends ConsumerState<CallsPage> {
                   children: [
                     PhoneAppHeader(
                       icon: Icons.phone_rounded,
-                      title: 'Phone',
-                      subtitle: phone.deviceName ?? 'No phone connected',
+                      deviceName: phone.deviceName,
                       ready: call.connected,
                       statusLabel: call.connected
                           ? 'Ready'
@@ -68,7 +67,7 @@ class _CallsPageState extends ConsumerState<CallsPage> {
                               ? 'Disconnected'
                               : 'Calls unavailable',
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 24),
                     PhoneSegmentedTabs<_PhoneSection>(
                       values: _PhoneSection.values,
                       selected: _section,
@@ -89,7 +88,7 @@ class _CallsPageState extends ConsumerState<CallsPage> {
                         },
                       ),
                     ],
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 24),
                     Expanded(
                       child: switch (_section) {
                         _PhoneSection.recents => _RecentsView(
@@ -286,7 +285,7 @@ class _ContactsViewState extends ConsumerState<_ContactsView> {
           refreshing: _refreshing,
           onRefresh: canRefresh ? _refreshContacts : null,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         Expanded(
           child: filtered.isEmpty
               ? const PhoneEmptyState(
