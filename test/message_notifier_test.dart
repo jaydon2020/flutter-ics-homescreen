@@ -58,10 +58,58 @@ void main() {
     await finished.future.timeout(const Duration(seconds: 5));
     expect(backend.downloads, isEmpty);
     expect(container.read(messagesProvider).totalCount, maxMessagesPerFolder);
-    expect(container.read(messagesProvider).error,
-        contains('Message limit reached'));
+    expect(container.read(messagesProvider).hasMoreMessages, isTrue);
     expect(container.read(messagesProvider).error,
         contains('$maxMessagesPerFolder messages could not'));
+  });
+
+  test('loadMore fetches older messages with Offset and clears hasMoreMessages',
+      () async {
+    final backend = FakeMap()..removedTransfer = true;
+    final baseTime = DateTime(2026, 12, 11, 12);
+    for (var i = 0; i < maxMessagesPerFolder + 2; i++) {
+      backend.inbox.add(BlueZObexMessageProps(
+        objectPath: '/inbox/$i',
+        folder: 'inbox',
+        senderAddress: '+601234',
+        timestamp: baseTime.subtract(Duration(minutes: i)).toIso8601String(),
+      ));
+    }
+    final container = ProviderContainer(overrides: [
+      bluetoothProvider.overrideWith(FakeBluetooth.new),
+      mapObexBackendFactoryProvider.overrideWithValue(() => backend),
+      messageStoreProvider.overrideWithValue(null),
+    ]);
+    addTearDown(container.dispose);
+    container.read(messagesProvider);
+    (container.read(bluetoothProvider.notifier) as FakeBluetooth)
+        .publish(BluetoothState(devices: [
+      BlueZDevice.internal(
+        Object(),
+        const BlueZDeviceProps(
+          objectPath: '/device',
+          address: 'AA:BB',
+          paired: true,
+          connected: true,
+          uuids: [bluetoothMapMessageAccessServerUuid],
+        ),
+      ),
+    ]));
+    await waitForMap(container, backend);
+    expect(container.read(messagesProvider).totalCount, maxMessagesPerFolder);
+    expect(container.read(messagesProvider).hasMoreMessages, isTrue);
+    expect(
+      container.read(messagesProvider).error,
+      isNot(contains('Message limit reached')),
+    );
+
+    await container.read(messagesProvider.notifier).loadMore();
+    expect(backend.offsets, contains(maxMessagesPerFolder));
+    expect(
+      container.read(messagesProvider).totalCount,
+      maxMessagesPerFolder + 2,
+    );
+    expect(container.read(messagesProvider).hasMoreMessages, isFalse);
   });
 
   test('loads old messages without date filters and blocks sending during sync',

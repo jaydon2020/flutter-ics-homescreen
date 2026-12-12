@@ -363,10 +363,54 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
     if (threads.isEmpty) {
       return _status('No messages on this phone.', false);
     }
+    final showLoadMore = state.hasMoreMessages &&
+        state.status == MessagesConnectionStatus.connected;
     return ListView.separated(
-        itemCount: threads.length,
+        itemCount: threads.length + (showLoadMore ? 1 : 0),
         separatorBuilder: (context, index) => const SizedBox(height: 10),
         itemBuilder: (context, index) {
+          if (showLoadMore && index == threads.length) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: OutlinedButton(
+                key: const ValueKey('load-more-messages'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(64),
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: AGLDemoColors.periwinkleColor),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+                onPressed: state.syncing || state.loadingMore
+                    ? null
+                    : () => ref.read(messagesProvider.notifier).loadMore(),
+                child: state.loadingMore
+                    ? const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              semanticsLabel: 'Loading more messages',
+                            ),
+                          ),
+                          SizedBox(width: 12),
+                          Text(
+                            'Loading more messages…',
+                            style: TextStyle(fontSize: 20),
+                          ),
+                        ],
+                      )
+                    : const Text(
+                        'Load more messages',
+                        style: TextStyle(fontSize: 20),
+                      ),
+              ),
+            );
+          }
           final thread = threads[index];
           final initials = thread.name.trim().isEmpty
               ? '?'

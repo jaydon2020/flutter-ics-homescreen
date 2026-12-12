@@ -32,6 +32,10 @@ class MessageNotifier extends Notifier<MessagesState> {
   final _remotePaths = <String>{};
   int _requestGeneration = 0;
   int _nextTransferId = 0;
+  int _inboxOffset = 0;
+  int _sentOffset = 0;
+  bool _hasMoreInbox = false;
+  bool _hasMoreSent = false;
   bool _disposed = false;
   bool _operationRunning = false;
   bool _refreshPending = false;
@@ -170,6 +174,10 @@ class MessageNotifier extends Notifier<MessagesState> {
     ++_requestGeneration;
     _requestedAddress = null;
     _refreshPending = false;
+    _inboxOffset = 0;
+    _sentOffset = 0;
+    _hasMoreInbox = false;
+    _hasMoreSent = false;
     _remotePaths.clear();
     _refreshTimer?.cancel();
     state = const MessagesState();
@@ -282,12 +290,16 @@ class MessageNotifier extends Notifier<MessagesState> {
     }
   }
 
-  Future<List<BlueZObexMessageProps>> _listLatest(
-      MapObexBackend backend, String folder, int generation) async {
+  Future<List<BlueZObexMessageProps>> _listPage(
+    MapObexBackend backend,
+    String folder,
+    int generation, {
+    int offset = 0,
+  }) async {
     _check(generation, backend);
-    // MAP listings are newest first; a single bounded request avoids scanning history.
+    // MAP listings are newest first; bounded Offset/MaxCount pages avoid scanning all history.
     final page = await backend.listMessages(folder, filters: {
-      'Offset': 0,
+      'Offset': offset,
       'MaxCount': maxMessagesPerFolder,
       'SubjectLength': 128,
     }).timeout(const Duration(seconds: 30));
@@ -298,8 +310,92 @@ class MessageNotifier extends Notifier<MessagesState> {
     }.values.toList();
   }
 
+  Future<void> _downloadBodies(
+    MapObexBackend backend,
+    int generation,
+    List<MessageItem> targets,
+  ) async {
+    var failures = 0;
+    var downloaded = 0;
+    var bodyBytes = _items.fold<int>(
+        0,
+        (size, item) =>
+            size + (item.body == null ? 0 : utf8.encode(item.body!).length));
+    var bodyLimited = false;
+    var timeLimited = false;
+    final deadline = DateTime.now().add(bodySyncBudget);
+    final updates = <String, String>{};
+    Future<void> publishBodies() async {
+      if (updates.isEmpty) return;
+      state = state.copyWith(
+          threads: _group([
+            for (final item in _items)
+              updates.containsKey(item.props.objectPath)
+                  ? item.copyWith(body: updates[item.props.objectPath])
+                  : item
+          ]),
+          loadedCount: state.loadedCount + updates.length);
+      updates.clear();
+      await _persist(generation);
+    }
+
+    for (final item in targets.where((item) => item.body == null)) {
+      _check(generation, backend);
+      if (!DateTime.now().isBefore(deadline)) {
+        timeLimited = true;
+        break;
+      }
+      if (bodyBytes >= maxMessageBodyBytes) {
+        bodyLimited = true;
+        break;
+      }
+      if (item.props.size > maxMessageBytes) {
+        failures++;
+        continue;
+      }
+      try {
+        final body = await _readBody(backend, item.props.objectPath, generation,
+            deadline: deadline);
+        _check(generation, backend);
+        final size = utf8.encode(body).length;
+        if (bodyBytes + size > maxMessageBodyBytes) {
+          bodyLimited = true;
+          break;
+        }
+        bodyBytes += size;
+        updates[item.props.objectPath] = body;
+        downloaded++;
+        if (downloaded % 20 == 0) await publishBodies();
+      } catch (error) {
+        _check(generation, backend);
+        if (!DateTime.now().isBefore(deadline)) {
+          timeLimited = true;
+          break;
+        }
+        failures++;
+        if (kDebugMode) {
+          debugPrint(
+            'MAP: Could not download message (${error.runtimeType})',
+          );
+        }
+      }
+    }
+    await publishBodies();
+    _check(generation, backend);
+    if (failures > 0 || bodyLimited || timeLimited) {
+      state = state.copyWith(
+          error:
+              '${bodyLimited ? 'Message text limit reached (8 MiB). ' : ''}'
+              '${timeLimited ? 'Download paused to keep sync responsive. ' : ''}'
+              '${failures > 0 ? '$failures messages could not be downloaded (maximum 1 MiB per message). ' : ''}'
+              'Downloaded messages are available. Refresh retries missing bodies within this limit.');
+    }
+  }
+
   Future<void> refresh() {
-    if (state.syncing || state.status != MessagesConnectionStatus.connected) {
+    if (state.syncing ||
+        state.loadingMore ||
+        state.status != MessagesConnectionStatus.connected) {
       return Future.value();
     }
     state = state.copyWith(syncing: true, clearError: true);
@@ -313,10 +409,12 @@ class MessageNotifier extends Notifier<MessagesState> {
         await backend
             .setFolder('/telecom/msg')
             .timeout(const Duration(seconds: 10));
-        final inbox = await _listLatest(backend, 'inbox', generation);
-        final sent = await _listLatest(backend, 'sent', generation);
-        final listingLimited = inbox.length >= maxMessagesPerFolder ||
-            sent.length >= maxMessagesPerFolder;
+        final inbox = await _listPage(backend, 'inbox', generation, offset: 0);
+        final sent = await _listPage(backend, 'sent', generation, offset: 0);
+        _inboxOffset = inbox.length;
+        _sentOffset = sent.length;
+        _hasMoreInbox = inbox.length >= maxMessagesPerFolder;
+        _hasMoreSent = sent.length >= maxMessagesPerFolder;
         _check(generation, backend);
         final old = {for (final item in _items) item.cacheKey: item};
         final items = [
@@ -332,85 +430,10 @@ class MessageNotifier extends Notifier<MessagesState> {
         state = state.copyWith(
             threads: _group(items),
             totalCount: items.length,
-            loadedCount: items.where((item) => item.body != null).length);
+            loadedCount: items.where((item) => item.body != null).length,
+            hasMoreMessages: _hasMoreInbox || _hasMoreSent);
         await _persist(generation);
-        var failures = 0;
-        var downloaded = 0;
-        var bodyBytes = items.fold<int>(
-            0,
-            (size, item) =>
-                size +
-                (item.body == null ? 0 : utf8.encode(item.body!).length));
-        var bodyLimited = false;
-        var timeLimited = false;
-        final deadline = DateTime.now().add(bodySyncBudget);
-        final updates = <String, String>{};
-        Future<void> publishBodies() async {
-          if (updates.isEmpty) return;
-          state = state.copyWith(
-              threads: _group([
-                for (final item in _items)
-                  updates.containsKey(item.props.objectPath)
-                      ? item.copyWith(body: updates[item.props.objectPath])
-                      : item
-              ]),
-              loadedCount: state.loadedCount + updates.length);
-          updates.clear();
-          await _persist(generation);
-        }
-
-        for (final item in items.where((item) => item.body == null)) {
-          _check(generation, backend);
-          if (!DateTime.now().isBefore(deadline)) {
-            timeLimited = true;
-            break;
-          }
-          if (bodyBytes >= maxMessageBodyBytes) {
-            bodyLimited = true;
-            break;
-          }
-          if (item.props.size > maxMessageBytes) {
-            failures++;
-            continue;
-          }
-          try {
-            final body = await _readBody(
-                backend, item.props.objectPath, generation,
-                deadline: deadline);
-            _check(generation, backend);
-            final size = utf8.encode(body).length;
-            if (bodyBytes + size > maxMessageBodyBytes) {
-              bodyLimited = true;
-              break;
-            }
-            bodyBytes += size;
-            updates[item.props.objectPath] = body;
-            downloaded++;
-            if (downloaded % 20 == 0) await publishBodies();
-          } catch (error) {
-            _check(generation, backend);
-            if (!DateTime.now().isBefore(deadline)) {
-              timeLimited = true;
-              break;
-            }
-            failures++;
-            if (kDebugMode) {
-              debugPrint(
-                'MAP: Could not download message (${error.runtimeType})',
-              );
-            }
-          }
-        }
-        await publishBodies();
-        _check(generation, backend);
-        if (failures > 0 || listingLimited || bodyLimited || timeLimited) {
-          state = state.copyWith(
-              error:
-                  '${listingLimited || bodyLimited ? 'Message limit reached: showing up to $maxMessagesPerFolder messages per folder and 8 MiB of text. ' : ''}'
-                  '${timeLimited ? 'Download paused to keep sync responsive. ' : ''}'
-                  '${failures > 0 ? '$failures messages could not be downloaded (maximum 1 MiB per message). ' : ''}'
-                  'Downloaded messages are available. Refresh retries missing bodies within this limit.');
-        }
+        await _downloadBodies(backend, generation, items);
       } catch (error) {
         _report(
             generation,
@@ -419,6 +442,84 @@ class MessageNotifier extends Notifier<MessagesState> {
       } finally {
         if (_current(generation, backend)) {
           state = state.copyWith(syncing: false);
+        }
+      }
+    });
+  }
+
+  Future<void> loadMore() {
+    if (state.syncing ||
+        state.loadingMore ||
+        !state.hasMoreMessages ||
+        state.status != MessagesConnectionStatus.connected) {
+      return Future.value();
+    }
+    state = state.copyWith(loadingMore: true, clearError: true);
+    return _queue((generation, backend) async {
+      try {
+        await backend
+            .setFolder('/telecom/msg')
+            .timeout(const Duration(seconds: 10));
+        final fetched = <BlueZObexMessageProps>[];
+        if (_hasMoreInbox) {
+          final page = await _listPage(
+            backend,
+            'inbox',
+            generation,
+            offset: _inboxOffset,
+          );
+          _inboxOffset += page.length;
+          _hasMoreInbox = page.length >= maxMessagesPerFolder;
+          fetched.addAll(page);
+        }
+        if (_hasMoreSent) {
+          final page = await _listPage(
+            backend,
+            'sent',
+            generation,
+            offset: _sentOffset,
+          );
+          _sentOffset += page.length;
+          _hasMoreSent = page.length >= maxMessagesPerFolder;
+          fetched.addAll(page);
+        }
+        _check(generation, backend);
+        final byPath = {
+          for (final item in _items) item.props.objectPath: item,
+        };
+        final oldByKey = {for (final item in _items) item.cacheKey: item};
+        final added = <MessageItem>[];
+        for (final props in fetched) {
+          if (props.deleted || byPath.containsKey(props.objectPath)) continue;
+          final candidate = MessageItem(props: props);
+          final item = MessageItem(
+            props: props,
+            body: oldByKey[candidate.cacheKey]?.body,
+          );
+          byPath[props.objectPath] = item;
+          added.add(item);
+        }
+        final merged = byPath.values.toList()
+          ..sort((a, b) => b.time.compareTo(a.time));
+        _remotePaths.addAll(added.map((item) => item.props.objectPath));
+        state = state.copyWith(
+          threads: _group(merged),
+          totalCount: merged.length,
+          loadedCount: merged.where((item) => item.body != null).length,
+          hasMoreMessages: _hasMoreInbox || _hasMoreSent,
+        );
+        if (added.isNotEmpty) {
+          await _downloadBodies(backend, generation, added);
+        }
+      } catch (error) {
+        _report(
+          generation,
+          'Could not load older messages. Check message access on your phone and retry.',
+          error,
+        );
+      } finally {
+        if (_current(generation, backend)) {
+          state = state.copyWith(loadingMore: false);
         }
       }
     });

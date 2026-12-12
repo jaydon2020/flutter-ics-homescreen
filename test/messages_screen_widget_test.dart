@@ -18,6 +18,13 @@ class FakeMessages extends MessageNotifier {
   String? sentBody;
   String? sentRecipient;
   bool failSend = false;
+  bool loadMoreCalled = false;
+
+  @override
+  Future<void> loadMore() async {
+    loadMoreCalled = true;
+    state = state.copyWith(hasMoreMessages: false);
+  }
   void setSyncing(bool value) => state = state.copyWith(syncing: value);
 
   @override
@@ -250,5 +257,29 @@ void main() {
     await tester.tap(find.byTooltip('Hide reply keyboard'));
     await tester.pump();
     expect(find.byType(VirtualKeyboard), findsNothing);
+  });
+
+  testWidgets('Load more messages button triggers loadMore when more exist',
+      (tester) async {
+    final notifier = FakeMessages();
+    final container = ProviderContainer(
+        overrides: [messagesProvider.overrideWith(() => notifier)]);
+    addTearDown(container.dispose);
+    await tester.pumpApp(
+      const MessagesPage(),
+      container: container,
+      surfaceSize: const Size(1080, 1920),
+    );
+    await tester.pump();
+    expect(find.text('Load more messages'), findsNothing);
+
+    notifier.state = notifier.state.copyWith(hasMoreMessages: true);
+    await tester.pump();
+    expect(find.text('Load more messages'), findsOneWidget);
+
+    await tester.tap(find.text('Load more messages'));
+    await tester.pump();
+    expect(notifier.loadMoreCalled, isTrue);
+    expect(find.text('Load more messages'), findsNothing);
   });
 }

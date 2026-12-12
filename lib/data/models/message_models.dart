@@ -141,7 +141,9 @@ class MessagesState {
       this.threads = const [],
       this.selectedThreadId,
       this.composeThread,
-      this.sending = false});
+      this.sending = false,
+      this.hasMoreMessages = false,
+      this.loadingMore = false});
   final MessagesConnectionStatus status;
   final String? deviceAddress;
   final String? deviceName;
@@ -155,6 +157,8 @@ class MessagesState {
   final String? selectedThreadId;
   final MessageThread? composeThread;
   final bool sending;
+  final bool hasMoreMessages;
+  final bool loadingMore;
 
   String? get sendUnavailableReason {
     if (loading || status == MessagesConnectionStatus.connecting) {
@@ -163,7 +167,7 @@ class MessagesState {
     if (status != MessagesConnectionStatus.connected) {
       return 'Connect your phone and allow Message Access before sending a reply.';
     }
-    if (syncing) {
+    if (syncing || loadingMore) {
       return 'Messages are still loading. Wait for the download to finish, then send your reply. Your draft has been kept.';
     }
     if (sending) return 'Another message is being sent. Please wait.';
@@ -192,7 +196,9 @@ class MessagesState {
           String? selectedThreadId,
           MessageThread? composeThread,
           bool clearSelection = false,
-          bool? sending}) =>
+          bool? sending,
+          bool? hasMoreMessages,
+          bool? loadingMore}) =>
       MessagesState(
           status: status ?? this.status,
           deviceAddress: deviceAddress ?? this.deviceAddress,
@@ -208,5 +214,7 @@ class MessagesState {
               clearSelection ? null : selectedThreadId ?? this.selectedThreadId,
           composeThread:
               clearSelection ? null : composeThread ?? this.composeThread,
-          sending: sending ?? this.sending);
+          sending: sending ?? this.sending,
+          hasMoreMessages: hasMoreMessages ?? this.hasMoreMessages,
+          loadingMore: loadingMore ?? this.loadingMore);
 }
