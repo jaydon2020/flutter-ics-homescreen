@@ -371,43 +371,20 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
         itemBuilder: (context, index) {
           if (showLoadMore && index == threads.length) {
             return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: OutlinedButton(
-                key: const ValueKey('load-more-messages'),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(64),
-                  foregroundColor: Colors.white,
-                  side: const BorderSide(color: AGLDemoColors.periwinkleColor),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(20),
-                  ),
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: GenericButton(
+                  key: const ValueKey('load-more-messages'),
+                  height: 130,
+                  width: 501,
+                  text: state.loadingMore
+                      ? 'Loading more messages…'
+                      : 'Load more messages',
+                  onTap: () {
+                    if (state.syncing || state.loadingMore) return;
+                    ref.read(messagesProvider.notifier).loadMore();
+                  },
                 ),
-                onPressed: state.syncing || state.loadingMore
-                    ? null
-                    : () => ref.read(messagesProvider.notifier).loadMore(),
-                child: state.loadingMore
-                    ? const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.5,
-                              semanticsLabel: 'Loading more messages',
-                            ),
-                          ),
-                          SizedBox(width: 12),
-                          Text(
-                            'Loading more messages…',
-                            style: TextStyle(fontSize: 20),
-                          ),
-                        ],
-                      )
-                    : const Text(
-                        'Load more messages',
-                        style: TextStyle(fontSize: 20),
-                      ),
               ),
             );
           }
