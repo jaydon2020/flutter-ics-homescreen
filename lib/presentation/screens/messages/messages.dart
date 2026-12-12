@@ -293,30 +293,12 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                         thread == null)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 16),
-                        child: Row(children: [
-                          for (final folder in MessageFolder.values) ...[
-                            ConstrainedBox(
-                              constraints: const BoxConstraints(minHeight: 52),
-                              child: ChoiceChip(
-                                label: Text(folder.name == 'all'
-                                    ? 'All'
-                                    : folder.name == 'inbox'
-                                        ? 'Inbox'
-                                        : 'Sent'),
-                                labelStyle: const TextStyle(
-                                    color: Colors.white, fontSize: 20),
-                                backgroundColor:
-                                    AGLDemoColors.resolutionBlueColor,
-                                selectedColor: const Color(0xFF2464D0),
-                                selected: state.folder == folder,
-                                onSelected: (_) => ref
-                                    .read(messagesProvider.notifier)
-                                    .setFolder(folder),
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                          ],
-                        ]),
+                        child: _FolderSelector(
+                          selected: state.folder,
+                          onChanged: (folder) => ref
+                              .read(messagesProvider.notifier)
+                              .setFolder(folder),
+                        ),
                       ),
                     Expanded(
                         child: state.threads.isNotEmpty
@@ -662,4 +644,71 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
             ])),
     ]);
   }
+}
+
+class _FolderSelector extends StatelessWidget {
+  const _FolderSelector({required this.selected, required this.onChanged});
+
+  final MessageFolder selected;
+  final ValueChanged<MessageFolder> onChanged;
+
+  String _label(MessageFolder folder) => switch (folder) {
+        MessageFolder.all => 'All',
+        MessageFolder.inbox => 'Inbox',
+        MessageFolder.sent => 'Sent',
+      };
+
+  @override
+  Widget build(BuildContext context) => Container(
+        constraints: const BoxConstraints(minHeight: 64),
+        decoration: BoxDecoration(
+          color: AGLDemoColors.backgroundInsetColor.withValues(alpha: .9),
+          borderRadius: BorderRadius.circular(28),
+        ),
+        padding: const EdgeInsets.all(6),
+        child: Row(
+          children: [
+            for (final folder in MessageFolder.values)
+              Expanded(
+                child: AnimatedContainer(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 160),
+                  decoration: BoxDecoration(
+                    color: folder == selected
+                        ? AGLDemoColors.buttonFillEnabledColor
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: Semantics(
+                      button: true,
+                      selected: folder == selected,
+                      child: InkWell(
+                        key: ValueKey('messages-tab-${folder.name}'),
+                        borderRadius: BorderRadius.circular(22),
+                        onTap: () => onChanged(folder),
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 52),
+                          alignment: Alignment.center,
+                          child: Text(
+                            _label(folder),
+                            style: TextStyle(
+                              color: folder == selected
+                                  ? Colors.white
+                                  : AGLDemoColors.periwinkleColor,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
 }
