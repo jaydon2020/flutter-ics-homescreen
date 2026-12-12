@@ -110,6 +110,24 @@ void main() {
       maxMessagesPerFolder + 2,
     );
     expect(container.read(messagesProvider).hasMoreMessages, isFalse);
+
+    // Refreshing after a new message arrives merges the new message without
+    // discarding older messages that were already loaded via loadMore().
+    backend.inbox.insert(
+      0,
+      BlueZObexMessageProps(
+        objectPath: '/inbox/new',
+        folder: 'inbox',
+        senderAddress: '+601234',
+        timestamp: baseTime.add(const Duration(minutes: 1)).toIso8601String(),
+      ),
+    );
+    await container.read(messagesProvider.notifier).refresh();
+    expect(
+      container.read(messagesProvider).totalCount,
+      maxMessagesPerFolder + 3,
+    );
+    expect(container.read(messagesProvider).hasMoreMessages, isFalse);
   });
 
   test('loads old messages without date filters and blocks sending during sync',

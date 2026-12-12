@@ -392,6 +392,41 @@ class MessageNotifier extends Notifier<MessagesState> {
     }
   }
 
+  List<MessageItem> _mergeFolderRefresh({
+    required List<MessageItem> existing,
+    required List<BlueZObexMessageProps> latestPage,
+    required Map<String, MessageItem> oldByKey,
+    required bool preserveOlderPages,
+  }) {
+    final latestItems = <MessageItem>[
+      for (final props in latestPage)
+        if (!props.deleted)
+          MessageItem(
+            props: props,
+            body: oldByKey[MessageItem(props: props).cacheKey]?.body,
+          ),
+    ];
+    if (!preserveOlderPages ||
+        latestPage.length < maxMessagesPerFolder ||
+        latestItems.isEmpty) {
+      return latestItems;
+    }
+    final latestPaths = {
+      for (final props in latestPage) props.objectPath,
+    };
+    final cutoff = latestItems
+        .map((item) => item.time)
+        .reduce((a, b) => a.isBefore(b) ? a : b);
+    return [
+      ...latestItems,
+      for (final item in existing)
+        if (!item.props.deleted &&
+            !latestPaths.contains(item.props.objectPath) &&
+            item.time.isBefore(cutoff))
+          item,
+    ];
+  }
+
   Future<void> refresh() {
     if (state.syncing ||
         state.loadingMore ||
@@ -411,28 +446,50 @@ class MessageNotifier extends Notifier<MessagesState> {
             .timeout(const Duration(seconds: 10));
         final inbox = await _listPage(backend, 'inbox', generation, offset: 0);
         final sent = await _listPage(backend, 'sent', generation, offset: 0);
-        _inboxOffset = inbox.length;
-        _sentOffset = sent.length;
-        _hasMoreInbox = inbox.length >= maxMessagesPerFolder;
-        _hasMoreSent = sent.length >= maxMessagesPerFolder;
         _check(generation, backend);
-        final old = {for (final item in _items) item.cacheKey: item};
-        final items = [
-          for (final props in [...inbox, ...sent])
-            if (!props.deleted)
-              MessageItem(
-                  props: props,
-                  body: old[MessageItem(props: props).cacheKey]?.body)
-        ]..sort((a, b) => b.time.compareTo(a.time));
+        final existingItems = _items;
+        final oldByKey = {for (final item in existingItems) item.cacheKey: item};
+        final existingInbox =
+            existingItems.where((item) => !item.outgoing).toList();
+        final existingSent =
+            existingItems.where((item) => item.outgoing).toList();
+        final hadMoreInboxPages = _inboxOffset > maxMessagesPerFolder;
+        final hadMoreSentPages = _sentOffset > maxMessagesPerFolder;
+        final mergedInbox = _mergeFolderRefresh(
+          existing: existingInbox,
+          latestPage: inbox,
+          oldByKey: oldByKey,
+          preserveOlderPages: hadMoreInboxPages,
+        );
+        final mergedSent = _mergeFolderRefresh(
+          existing: existingSent,
+          latestPage: sent,
+          oldByKey: oldByKey,
+          preserveOlderPages: hadMoreSentPages,
+        );
+        _inboxOffset = mergedInbox.length;
+        _sentOffset = mergedSent.length;
+        _hasMoreInbox = inbox.length < maxMessagesPerFolder
+            ? false
+            : (hadMoreInboxPages ? _hasMoreInbox : true);
+        _hasMoreSent = sent.length < maxMessagesPerFolder
+            ? false
+            : (hadMoreSentPages ? _hasMoreSent : true);
+        final items = [...mergedInbox, ...mergedSent]
+          ..sort((a, b) => b.time.compareTo(a.time));
         _remotePaths
           ..clear()
           ..addAll(items.map((item) => item.props.objectPath));
+        final perFolder =
+            _inboxOffset > _sentOffset ? _inboxOffset : _sentOffset;
         state = state.copyWith(
             threads: _group(items),
             totalCount: items.length,
             loadedCount: items.where((item) => item.body != null).length,
             hasMoreMessages: _hasMoreInbox || _hasMoreSent,
-            perFolderLimit: maxMessagesPerFolder);
+            perFolderLimit: perFolder > maxMessagesPerFolder
+                ? perFolder
+                : maxMessagesPerFolder);
         await _persist(generation);
         await _downloadBodies(backend, generation, items);
       } catch (error) {
