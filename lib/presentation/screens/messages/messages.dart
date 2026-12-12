@@ -1,7 +1,7 @@
 import 'package:flutter_ics_homescreen/export.dart';
-import 'package:intl/intl.dart';
-import 'package:flutter_ics_homescreen/data/services/phone_data_limits.dart';
 import 'package:flutter_ics_homescreen/presentation/common_widget/agl_text_keyboard.dart';
+import 'package:flutter_ics_homescreen/presentation/common_widget/phone_ui.dart';
+import 'package:intl/intl.dart';
 
 class MessagesPage extends ConsumerStatefulWidget {
   const MessagesPage({super.key});
@@ -12,6 +12,8 @@ class MessagesPage extends ConsumerStatefulWidget {
 
 class _MessagesPageState extends ConsumerState<MessagesPage> {
   final _draft = TextEditingController();
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
   bool _keyboardOpen = false;
   final _conversationScroll = ScrollController(keepScrollOffset: false);
   String? _scrollThread;
@@ -34,9 +36,16 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
   @override
   void dispose() {
     _draft.dispose();
+    _searchController.dispose();
     _conversationScroll.dispose();
     super.dispose();
   }
+
+  void _showSearchKeyboard() => showAglTextKeyboard(
+        context: context,
+        controller: _searchController,
+        onChanged: (value) => setState(() => _searchQuery = value),
+      );
 
   void _back() {
     if (ref.read(messagesProvider).selectedThreadId != null) {
@@ -174,6 +183,8 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
       if (previous?.deviceAddress != next.deviceAddress) {
         setState(() {
           _draft.clear();
+          _searchController.clear();
+          _searchQuery = '';
           _keyboardOpen = false;
         });
       }
@@ -196,7 +207,12 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                     ? constraints.maxHeight
                     : minimumHeight,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(120, 20, 28, 150),
+                  padding: EdgeInsets.fromLTRB(
+                    constraints.maxWidth >= 700 ? 120 : 24,
+                    20,
+                    28,
+                    160,
+                  ),
                   child: Column(children: [
                     Semantics(
                       key: const ValueKey('message-status'),
@@ -208,135 +224,143 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                               : 'Message access ${state.status.name}',
                       child: const SizedBox.shrink(),
                     ),
-                    Row(children: [
-                      const Icon(Icons.message,
-                          color: AGLDemoColors.periwinkleColor, size: 32),
-                      const SizedBox(width: 12),
-                      Expanded(
-                          child: Text(state.deviceName ?? 'No phone connected',
-                              style: const TextStyle(
-                                  color: Colors.white, fontSize: 26),
-                              overflow: TextOverflow.ellipsis)),
-                      IconButton(
-                          tooltip:
-                              state.status == MessagesConnectionStatus.connected
-                                  ? 'Refresh messages'
-                                  : 'Retry message connection',
-                          onPressed: state.syncing ||
-                                  state.status ==
-                                      MessagesConnectionStatus.connecting
-                              ? null
-                              : () => state.status ==
-                                      MessagesConnectionStatus.connected
-                                  ? ref
-                                      .read(messagesProvider.notifier)
-                                      .refresh()
-                                  : ref.read(messagesProvider.notifier).retry(),
-                          icon: const Icon(Icons.refresh,
-                              color: AGLDemoColors.periwinkleColor, size: 34)),
-                    ]),
-                    const Padding(
-                        padding: EdgeInsets.only(top: 8),
-                        child: Text(
-                            'Showing up to $maxMessagesPerFolder newest messages per folder, regardless of age.',
-                            style: TextStyle(
-                                color: AGLDemoColors.periwinkleColor,
-                                fontSize: 18))),
-                    if (state.threads.isNotEmpty &&
-                        state.status != MessagesConnectionStatus.connected)
-                      const Padding(
-                          padding: EdgeInsets.only(top: 8),
-                          child: Text(
-                              'Showing saved messages. Connect Message Access to send or change messages.',
-                              style: TextStyle(
-                                  color: AGLDemoColors.periwinkleColor,
-                                  fontSize: 18))),
+                    PhoneAppHeader(
+                      icon: Icons.message_rounded,
+                      title: 'Messages',
+                      subtitle: state.deviceName ?? 'No phone connected',
+                      ready: state.status == MessagesConnectionStatus.connected,
+                      statusLabel: switch (state.status) {
+                        MessagesConnectionStatus.connected => 'Connected',
+                        MessagesConnectionStatus.connecting => 'Connecting',
+                        MessagesConnectionStatus.error =>
+                          'Messages unavailable',
+                        MessagesConnectionStatus.disconnected => 'Disconnected',
+                      },
+                    ),
+                    if (thread == null) ...[
+                      const SizedBox(height: 16),
+                      PhoneSegmentedTabs<MessageFolder>(
+                        values: const [
+                          MessageFolder.inbox,
+                          MessageFolder.sent,
+                          MessageFolder.all,
+                        ],
+                        selected: state.folder,
+                        labelOf: (folder) => switch (folder) {
+                          MessageFolder.inbox => 'Inbox',
+                          MessageFolder.sent => 'Sent',
+                          MessageFolder.all => 'All',
+                        },
+                        keyPrefix: 'messages-tab',
+                        onChanged: (folder) => ref
+                            .read(messagesProvider.notifier)
+                            .setFolder(folder),
+                      ),
+                    ],
+                    if (state.error != null) ...[
+                      const SizedBox(height: 12),
+                      PhoneInlineError(
+                        message: state.error!,
+                        onRetry: () => state.status ==
+                                MessagesConnectionStatus.connected
+                            ? ref.read(messagesProvider.notifier).refresh()
+                            : ref.read(messagesProvider.notifier).retry(),
+                      ),
+                    ],
                     if (state.syncing) ...[
+                      const SizedBox(height: 12),
                       const LinearProgressIndicator(),
                       Padding(
-                          padding: const EdgeInsets.only(top: 8),
-                          child: Text(
-                              'Saving messages: ${state.loadedCount} / ${state.totalCount}',
-                              style: const TextStyle(
-                                  color: AGLDemoColors.periwinkleColor,
-                                  fontSize: 18))),
-                    ],
-                    if (state.error != null)
-                      Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Icon(Icons.error_outline,
-                                    color: Colors.orangeAccent, size: 28),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                    child: Semantics(
-                                        liveRegion: true,
-                                        child: Text(state.error!,
-                                            maxLines: 3,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                                color: Colors.orangeAccent,
-                                                fontSize: 20)))),
-                                IconButton(
-                                    tooltip: 'Dismiss message error',
-                                    onPressed: () => ref
-                                        .read(messagesProvider.notifier)
-                                        .clearError(),
-                                    icon: const Icon(Icons.close,
-                                        color: Colors.white)),
-                              ])),
-                    const SizedBox(height: 16),
-                    if ((state.status == MessagesConnectionStatus.connected ||
-                            state.threads.isNotEmpty) &&
-                        thread == null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
-                        child: _FolderSelector(
-                          selected: state.folder,
-                          onChanged: (folder) => ref
-                              .read(messagesProvider.notifier)
-                              .setFolder(folder),
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Text(
+                          'Saving messages: ${state.loadedCount} / ${state.totalCount}',
+                          style: const TextStyle(
+                            color: AGLDemoColors.periwinkleColor,
+                            fontSize: 16,
+                          ),
                         ),
                       ),
+                    ],
+                    if (thread == null) ...[
+                      const SizedBox(height: 16),
+                      PhoneSearchRefreshBar(
+                        controller: _searchController,
+                        hintText: 'Search messages',
+                        onTapField: _showSearchKeyboard,
+                        onChanged: (value) =>
+                            setState(() => _searchQuery = value),
+                        refreshTooltip: state.syncing
+                            ? 'Refreshing messages'
+                            : state.status == MessagesConnectionStatus.connected
+                                ? 'Refresh messages'
+                                : 'Retry message connection',
+                        refreshing: state.syncing || state.loadingMore,
+                        onRefresh: state.status ==
+                                MessagesConnectionStatus.connecting
+                            ? null
+                            : () => state.status ==
+                                    MessagesConnectionStatus.connected
+                                ? ref.read(messagesProvider.notifier).refresh()
+                                : ref.read(messagesProvider.notifier).retry(),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
                     Expanded(
-                        child: state.threads.isNotEmpty
-                            ? (thread == null
-                                ? _threads(state)
-                                : _conversation(state, thread))
-                            : switch (state.status) {
-                                MessagesConnectionStatus.disconnected => _status(
-                                    'Connect a Bluetooth phone with Message Access enabled.',
-                                    true),
-                                MessagesConnectionStatus.connecting =>
-                                  _status('Connecting to messages…', false),
-                                MessagesConnectionStatus.error => _status(
-                                    'Message Access is unavailable. Check permission on your phone.',
-                                    true),
-                                MessagesConnectionStatus.connected =>
-                                  thread == null
-                                      ? _threads(state)
-                                      : _conversation(state, thread),
-                              }),
+                      child: thread != null
+                          ? _conversation(state, thread)
+                          : state.threads.isNotEmpty
+                              ? _threads(state)
+                              : switch (state.status) {
+                                  MessagesConnectionStatus.disconnected =>
+                                    PhoneEmptyState(
+                                      icon: Icons.message_rounded,
+                                      title: 'No messages found',
+                                      subtitle:
+                                          'Connect a Bluetooth phone with Message Access enabled.',
+                                      actionLabel: 'Retry',
+                                      onAction: () => ref
+                                          .read(messagesProvider.notifier)
+                                          .retry(),
+                                    ),
+                                  MessagesConnectionStatus.connecting =>
+                                    const PhoneEmptyState(
+                                      icon: Icons.message_rounded,
+                                      title: 'Connecting to messages…',
+                                      subtitle:
+                                          'Waiting for Message Access on the connected phone.',
+                                    ),
+                                  MessagesConnectionStatus.error =>
+                                    PhoneEmptyState(
+                                      icon: Icons.message_rounded,
+                                      title: 'Message Access unavailable',
+                                      subtitle:
+                                          'Check Message Access permission on your phone.',
+                                      actionLabel: 'Retry',
+                                      onAction: () => ref
+                                          .read(messagesProvider.notifier)
+                                          .retry(),
+                                    ),
+                                  MessagesConnectionStatus.connected =>
+                                    _threads(state),
+                                },
+                    ),
                   ]),
                 )));
       })),
     ]);
   }
 
-  Widget _status(String text, bool retry) => Center(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(text,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white, fontSize: 26)),
-        if (retry)
-          Padding(
-              padding: const EdgeInsets.only(top: 20),
-              child: FilledButton(
-                  onPressed: () => ref.read(messagesProvider.notifier).retry(),
-                  child: const Text('Retry'))),
-      ]));
+  bool _threadMatchesQuery(MessageThread thread, String query) {
+    final normalized = query.trim().toLowerCase();
+    if (normalized.isEmpty) return true;
+    if (thread.name.toLowerCase().contains(normalized) ||
+        thread.address.toLowerCase().contains(normalized)) {
+      return true;
+    }
+    return thread.messages.any((item) =>
+        (item.body ?? '').toLowerCase().contains(normalized) ||
+        item.props.subject.toLowerCase().contains(normalized));
+  }
 
   Widget _threads(MessagesState state) {
     final threads = [
@@ -359,14 +383,25 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                         item,
                   ],
           ),
-    ];
+    ].where((thread) => _threadMatchesQuery(thread, _searchQuery)).toList();
     if (threads.isEmpty) {
-      return _status('No messages on this phone.', false);
+      return PhoneEmptyState(
+        icon: Icons.message_rounded,
+        title: 'No messages found',
+        subtitle: _searchQuery.trim().isEmpty
+            ? 'Messages will sync from the connected phone.'
+            : 'No messages match your search.',
+      );
     }
     final showLoadMore = state.hasMoreMessages &&
         state.status == MessagesConnectionStatus.connected;
-    return ListView.separated(
-        itemCount: threads.length + (showLoadMore ? 1 : 0),
+    final itemCount = threads.length + (showLoadMore ? 1 : 0);
+    return PhoneScrollView(
+      itemCount: itemCount,
+      builder: (context, controller) => ListView.separated(
+        controller: controller,
+        padding: const EdgeInsets.only(right: 44),
+        itemCount: itemCount,
         separatorBuilder: (context, index) => const SizedBox(height: 10),
         itemBuilder: (context, index) {
           if (showLoadMore && index == threads.length) {
@@ -466,7 +501,9 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                             ),
                         ]),
                       ]))));
-        });
+        },
+      ),
+    );
   }
 
   Widget _conversation(MessagesState state, MessageThread thread) {
@@ -485,9 +522,13 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
       ]),
       const SizedBox(height: 12),
       Expanded(
-          child: ListView.builder(
+        child: PhoneScrollView(
+          itemCount: thread.messages.length,
+          controller: _conversationScroll,
+          builder: (context, controller) => ListView.builder(
               key: ValueKey('conversation-$identity'),
-              controller: _conversationScroll,
+              controller: controller,
+              padding: const EdgeInsets.only(right: 44),
               itemCount: thread.messages.length,
               itemBuilder: (context, index) {
                 final item = thread.messages[index];
@@ -562,7 +603,9 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                                                 color: Colors.white)),
                                       ]),
                                 ]))));
-              })),
+              }),
+        ),
+      ),
       if (_unseenMessages)
         Semantics(
           liveRegion: true,
@@ -665,71 +708,4 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
             ])),
     ]);
   }
-}
-
-class _FolderSelector extends StatelessWidget {
-  const _FolderSelector({required this.selected, required this.onChanged});
-
-  final MessageFolder selected;
-  final ValueChanged<MessageFolder> onChanged;
-
-  String _label(MessageFolder folder) => switch (folder) {
-        MessageFolder.all => 'All',
-        MessageFolder.inbox => 'Inbox',
-        MessageFolder.sent => 'Sent',
-      };
-
-  @override
-  Widget build(BuildContext context) => Container(
-        constraints: const BoxConstraints(minHeight: 64),
-        decoration: BoxDecoration(
-          color: AGLDemoColors.backgroundInsetColor.withValues(alpha: .9),
-          borderRadius: BorderRadius.circular(28),
-        ),
-        padding: const EdgeInsets.all(6),
-        child: Row(
-          children: [
-            for (final folder in MessageFolder.values)
-              Expanded(
-                child: AnimatedContainer(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 160),
-                  decoration: BoxDecoration(
-                    color: folder == selected
-                        ? AGLDemoColors.buttonFillEnabledColor
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(22),
-                  ),
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: Semantics(
-                      button: true,
-                      selected: folder == selected,
-                      child: InkWell(
-                        key: ValueKey('messages-tab-${folder.name}'),
-                        borderRadius: BorderRadius.circular(22),
-                        onTap: () => onChanged(folder),
-                        child: Container(
-                          constraints: const BoxConstraints(minHeight: 52),
-                          alignment: Alignment.center,
-                          child: Text(
-                            _label(folder),
-                            style: TextStyle(
-                              color: folder == selected
-                                  ? Colors.white
-                                  : AGLDemoColors.periwinkleColor,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      );
 }

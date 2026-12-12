@@ -1,5 +1,6 @@
 import 'package:flutter_ics_homescreen/export.dart';
 import 'package:flutter_ics_homescreen/presentation/common_widget/agl_text_keyboard.dart';
+import 'package:flutter_ics_homescreen/presentation/common_widget/phone_ui.dart';
 import 'package:intl/intl.dart';
 
 import 'call_avatar.dart';
@@ -56,16 +57,31 @@ class _CallsPageState extends ConsumerState<CallsPage> {
                 ),
                 child: Column(
                   children: [
-                    _PhoneStatus(call: call, phone: phone),
+                    PhoneAppHeader(
+                      icon: Icons.phone_rounded,
+                      title: 'Phone',
+                      subtitle: phone.deviceName ?? 'No phone connected',
+                      ready: call.connected,
+                      statusLabel: call.connected
+                          ? 'Ready'
+                          : phone.deviceName == null
+                              ? 'Disconnected'
+                              : 'Calls unavailable',
+                    ),
                     const SizedBox(height: 16),
-                    _SectionSelector(
+                    PhoneSegmentedTabs<_PhoneSection>(
+                      values: _PhoneSection.values,
                       selected: _section,
+                      labelOf: (section) =>
+                          section.name[0].toUpperCase() +
+                          section.name.substring(1),
+                      keyPrefix: 'phone-tab',
                       onChanged: (section) =>
                           setState(() => _section = section),
                     ),
                     if (call.error != null || phone.error != null) ...[
                       const SizedBox(height: 12),
-                      _InlineError(
+                      PhoneInlineError(
                         message: call.error ?? phone.error!,
                         onRetry: () {
                           ref.read(callStateProvider.notifier).retry();
@@ -122,159 +138,6 @@ class _CallsPageState extends ConsumerState<CallsPage> {
   }
 }
 
-class _PhoneStatus extends StatelessWidget {
-  const _PhoneStatus({required this.call, required this.phone});
-  final CallState call;
-  final PhoneDataState phone;
-
-  @override
-  Widget build(BuildContext context) {
-    final ready = call.connected;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 72),
-      child: Row(
-        children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: AGLDemoColors.resolutionBlueColor,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: const Icon(
-              Icons.phone_rounded,
-              color: AGLDemoColors.jordyBlueColor,
-              size: 30,
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Phone',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  phone.deviceName ?? 'No phone connected',
-                  style: const TextStyle(
-                    color: AGLDemoColors.periwinkleColor,
-                    fontSize: 14,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(
-              color: (ready
-                      ? AGLDemoColors.greenColor
-                      : AGLDemoColors.periwinkleColor)
-                  .withValues(alpha: .12),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Row(
-              children: [
-                Icon(
-                  ready
-                      ? Icons.bluetooth_connected_rounded
-                      : Icons.bluetooth_disabled_rounded,
-                  size: 19,
-                  color: ready
-                      ? AGLDemoColors.greenColor
-                      : AGLDemoColors.periwinkleColor,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  ready
-                      ? 'Ready'
-                      : phone.deviceName == null
-                          ? 'Disconnected'
-                          : 'Calls unavailable',
-                  style: TextStyle(
-                    color: ready
-                        ? AGLDemoColors.greenColor
-                        : AGLDemoColors.periwinkleColor,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SectionSelector extends StatelessWidget {
-  const _SectionSelector({required this.selected, required this.onChanged});
-  final _PhoneSection selected;
-  final ValueChanged<_PhoneSection> onChanged;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        constraints: const BoxConstraints(minHeight: 64),
-        decoration: BoxDecoration(
-          color: AGLDemoColors.backgroundInsetColor.withValues(alpha: .9),
-          borderRadius: BorderRadius.circular(28),
-        ),
-        padding: const EdgeInsets.all(6),
-        child: Row(
-          children: [
-            for (final section in _PhoneSection.values)
-              Expanded(
-                child: AnimatedContainer(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 160),
-                  decoration: BoxDecoration(
-                    color: section == selected
-                        ? AGLDemoColors.buttonFillEnabledColor
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(22),
-                  ),
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: Semantics(
-                      button: true,
-                      selected: section == selected,
-                      child: InkWell(
-                        key: ValueKey('phone-tab-${section.name}'),
-                        borderRadius: BorderRadius.circular(22),
-                        onTap: () => onChanged(section),
-                        child: Container(
-                          constraints: const BoxConstraints(minHeight: 52),
-                          alignment: Alignment.center,
-                          child: Text(
-                            section.name[0].toUpperCase() +
-                                section.name.substring(1),
-                            style: TextStyle(
-                              color: section == selected
-                                  ? Colors.white
-                                  : AGLDemoColors.periwinkleColor,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      );
-}
-
 class _RecentsView extends ConsumerWidget {
   const _RecentsView({required this.items});
   final List<RecentCall> items;
@@ -282,13 +145,13 @@ class _RecentsView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (items.isEmpty) {
-      return const _EmptyState(
+      return const PhoneEmptyState(
         icon: Icons.history_rounded,
         title: 'No recent calls',
         subtitle: 'Call history will sync from the connected phone.',
       );
     }
-    return _PhoneScrollView(
+    return PhoneScrollView(
       itemCount: items.length,
       builder: (context, controller) => RefreshIndicator(
         onRefresh: ref.read(phoneDataProvider.notifier).refreshRecents,
@@ -413,62 +276,25 @@ class _ContactsViewState extends ConsumerState<_ContactsView> {
         .toList();
     return Column(
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                label: 'Search contacts',
-                child: TextField(
-                  controller: _searchController,
-                  keyboardType: TextInputType.none,
-                  showCursor: true,
-                  enableInteractiveSelection: false,
-                  onTap: _showSearchKeyboard,
-                  onChanged: widget.onQueryChanged,
-                  style: const TextStyle(color: Colors.white, fontSize: 18),
-                  decoration: InputDecoration(
-                    hintText: 'Search contacts',
-                    hintStyle: const TextStyle(
-                      color: AGLDemoColors.periwinkleColor,
-                    ),
-                    prefixIcon: const Icon(
-                      Icons.search_rounded,
-                      color: AGLDemoColors.jordyBlueColor,
-                    ),
-                    filled: true,
-                    fillColor: AGLDemoColors.gradientBackgroundDarkColor,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(20),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            IconButton(
-              tooltip: _refreshing ? 'Refreshing contacts' : 'Refresh contacts',
-              constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
-              onPressed: canRefresh && !_refreshing ? _refreshContacts : null,
-              icon: _refreshing
-                  ? const SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.refresh_rounded, size: 32),
-            ),
-          ],
+        PhoneSearchRefreshBar(
+          controller: _searchController,
+          hintText: 'Search contacts',
+          onTapField: _showSearchKeyboard,
+          onChanged: widget.onQueryChanged,
+          refreshTooltip:
+              _refreshing ? 'Refreshing contacts' : 'Refresh contacts',
+          refreshing: _refreshing,
+          onRefresh: canRefresh ? _refreshContacts : null,
         ),
         const SizedBox(height: 12),
         Expanded(
           child: filtered.isEmpty
-              ? const _EmptyState(
+              ? const PhoneEmptyState(
                   icon: Icons.contacts_rounded,
                   title: 'No contacts found',
                   subtitle: 'Connect a phone with contact sharing enabled.',
                 )
-              : _PhoneScrollView(
+              : PhoneScrollView(
                   itemCount: filtered.length,
                   builder: (context, controller) => ListView.separated(
                     controller: controller,
@@ -616,48 +442,6 @@ class _ContactsViewState extends ConsumerState<_ContactsView> {
       ),
     );
   }
-}
-
-class _PhoneScrollView extends StatefulWidget {
-  const _PhoneScrollView({required this.itemCount, required this.builder});
-
-  final int itemCount;
-  final Widget Function(BuildContext, ScrollController) builder;
-
-  @override
-  State<_PhoneScrollView> createState() => _PhoneScrollViewState();
-}
-
-class _PhoneScrollViewState extends State<_PhoneScrollView> {
-  final _controller = ScrollController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(right: 12),
-        child: LayoutBuilder(
-          builder: (context, constraints) => RawScrollbar(
-            controller: _controller,
-            thickness: 32,
-            thumbVisibility: widget.itemCount * 136 > constraints.maxHeight,
-            interactive: true,
-            thumbColor: AGLDemoColors.periwinkleColor,
-            radius: const Radius.circular(10),
-            minThumbLength: 60,
-            child: ScrollConfiguration(
-              behavior: ScrollConfiguration.of(
-                context,
-              ).copyWith(scrollbars: false, overscroll: false),
-              child: widget.builder(context, _controller),
-            ),
-          ),
-        ),
-      );
 }
 
 class _DialView extends ConsumerWidget {
@@ -1109,80 +893,6 @@ class _InitialAvatar extends StatelessWidget {
             fontSize: 22,
             fontWeight: FontWeight.w600,
           ),
-        ),
-      );
-}
-
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-  });
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  @override
-  Widget build(BuildContext context) => Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: AGLDemoColors.jordyBlueColor, size: 64),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 24,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: AGLDemoColors.periwinkleColor,
-                fontSize: 16,
-              ),
-            ),
-          ],
-        ),
-      );
-}
-
-class _InlineError extends StatelessWidget {
-  const _InlineError({required this.message, required this.onRetry});
-  final String message;
-  final VoidCallback onRetry;
-  @override
-  Widget build(BuildContext context) => Container(
-        constraints: const BoxConstraints(minHeight: 56),
-        padding: const EdgeInsets.only(left: 16),
-        decoration: BoxDecoration(
-          color: AGLDemoColors.redProgressStrokeColor.withValues(alpha: .14),
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.error_outline_rounded,
-              color: AGLDemoColors.redProgressStrokeColor,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  message,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white),
-                ),
-              ),
-            ),
-            TextButton(onPressed: onRetry, child: const Text('Retry')),
-          ],
         ),
       );
 }
