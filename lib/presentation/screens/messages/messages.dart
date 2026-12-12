@@ -274,10 +274,6 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                       const SizedBox(height: 12),
                       PhoneInlineError(
                         message: state.error!,
-                        onRetry: () =>
-                            state.status == MessagesConnectionStatus.connected
-                                ? ref.read(messagesProvider.notifier).refresh()
-                                : ref.read(messagesProvider.notifier).retry(),
                       ),
                     ],
                     if (thread == null) ...[
@@ -311,15 +307,11 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                               ? _threads(state, contactsByNumber)
                               : switch (state.status) {
                                   MessagesConnectionStatus.disconnected =>
-                                    PhoneEmptyState(
+                                    const PhoneEmptyState(
                                       icon: Icons.message_rounded,
                                       title: 'No messages found',
                                       subtitle:
                                           'Connect a Bluetooth phone with Message Access enabled.',
-                                      actionLabel: 'Retry',
-                                      onAction: () => ref
-                                          .read(messagesProvider.notifier)
-                                          .retry(),
                                     ),
                                   MessagesConnectionStatus.connecting =>
                                     const PhoneEmptyState(
@@ -329,15 +321,11 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                                           'Waiting for Message Access on the connected phone.',
                                     ),
                                   MessagesConnectionStatus.error =>
-                                    PhoneEmptyState(
+                                    const PhoneEmptyState(
                                       icon: Icons.message_rounded,
                                       title: 'Message Access unavailable',
                                       subtitle:
                                           'Check Message Access permission on your phone.',
-                                      actionLabel: 'Retry',
-                                      onAction: () => ref
-                                          .read(messagesProvider.notifier)
-                                          .retry(),
                                     ),
                                   MessagesConnectionStatus.connected =>
                                     _threads(state, contactsByNumber),

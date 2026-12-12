@@ -250,12 +250,12 @@ class PhoneEmptyState extends StatelessWidget {
 class PhoneInlineError extends StatelessWidget {
   const PhoneInlineError({
     required this.message,
-    required this.onRetry,
+    this.onRetry,
     super.key,
   });
 
   final String message;
-  final VoidCallback onRetry;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -283,7 +283,8 @@ class PhoneInlineError extends StatelessWidget {
                 ),
               ),
             ),
-            TextButton(onPressed: onRetry, child: const Text('Retry')),
+            if (onRetry != null)
+              TextButton(onPressed: onRetry, child: const Text('Retry')),
           ],
         ),
       );
