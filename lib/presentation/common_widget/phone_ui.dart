@@ -398,3 +398,191 @@ class _PhoneScrollViewState extends State<PhoneScrollView> {
         ),
       );
 }
+
+Future<String?> showPhoneNumberPickerDialog({
+  required BuildContext context,
+  required String title,
+  required List<String> numbers,
+  required IconData headerIcon,
+  required IconData itemIcon,
+  Color itemIconColor = AGLDemoColors.jordyBlueColor,
+}) =>
+    showDialog<String>(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 640),
+          child: Container(
+            padding: const EdgeInsets.all(1),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AGLDemoColors.periwinkleColor.withValues(alpha: 0.25),
+                  AGLDemoColors.periwinkleColor,
+                ],
+              ),
+              borderRadius: BorderRadius.circular(28),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.6),
+                  blurRadius: 16,
+                  offset: const Offset(1, 2),
+                ),
+              ],
+            ),
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: AGLDemoColors.gradientBackgroundDarkColor,
+                borderRadius: BorderRadius.circular(27),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 32,
+                      vertical: 24,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.bottomCenter,
+                        end: Alignment.center,
+                        colors: [
+                          AGLDemoColors.jordyBlueColor.withValues(alpha: 0.15),
+                          AGLDemoColors.jordyBlueColor.withValues(alpha: 0),
+                        ],
+                      ),
+                      border: Border(
+                        bottom: BorderSide(
+                          color: AGLDemoColors.jordyBlueColor
+                              .withValues(alpha: 0.3),
+                        ),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          headerIcon,
+                          color: AGLDemoColors.jordyBlueColor,
+                          size: 32,
+                        ),
+                        const SizedBox(width: 14),
+                        Flexible(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 28,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(28, 20, 28, 12),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (final number in numbers) ...[
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              decoration: BoxDecoration(
+                                color: AGLDemoColors.resolutionBlueColor,
+                                borderRadius: BorderRadius.circular(18),
+                                border: Border.all(
+                                  color: AGLDemoColors.jordyBlueColor
+                                      .withValues(alpha: 0.25),
+                                ),
+                              ),
+                              child: Material(
+                                type: MaterialType.transparency,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(18),
+                                  onTap: () => Navigator.pop(context, number),
+                                  child: ConstrainedBox(
+                                    constraints:
+                                        const BoxConstraints(minHeight: 68),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 22,
+                                        vertical: 16,
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Icon(
+                                            itemIcon,
+                                            color: itemIconColor,
+                                            size: 26,
+                                          ),
+                                          const SizedBox(width: 16),
+                                          Expanded(
+                                            child: Text(
+                                              number,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 22,
+                                                fontWeight: FontWeight.w500,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(28, 16, 28, 24),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.25),
+                      border: Border(
+                        top: BorderSide(
+                          color: AGLDemoColors.periwinkleColor
+                              .withValues(alpha: 0.12),
+                        ),
+                      ),
+                    ),
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(64),
+                        foregroundColor: AGLDemoColors.periwinkleColor,
+                        side: const BorderSide(
+                          color: AGLDemoColors.periwinkleColor,
+                        ),
+                        textStyle: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cancel'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );

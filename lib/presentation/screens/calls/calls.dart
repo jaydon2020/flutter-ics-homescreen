@@ -362,21 +362,13 @@ class _ContactsViewState extends ConsumerState<_ContactsView> {
         .toList();
     final number = numbers.length == 1
         ? numbers.single
-        : await showDialog<String>(
+        : await showPhoneNumberPickerDialog(
             context: context,
-            builder: (context) => SimpleDialog(
-                  title: Text('Message ${contact.name}'),
-                  children: [
-                    for (final number in numbers)
-                      SimpleDialogOption(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 24,
-                            vertical: 18,
-                          ),
-                          onPressed: () => Navigator.pop(context, number),
-                          child: Text(number))
-                  ],
-                ));
+            title: 'Message ${contact.name}',
+            numbers: numbers,
+            headerIcon: Icons.message_rounded,
+            itemIcon: Icons.message_outlined,
+          );
     if (!mounted || !context.mounted || number == null) return;
     final notifier = ref.read(messagesProvider.notifier);
     notifier.connect();
@@ -411,36 +403,18 @@ class _ContactsViewState extends ConsumerState<_ContactsView> {
           .startCall(contact.primaryNumber, name: contact.name);
       return;
     }
-    await showDialog<void>(
+    final number = await showPhoneNumberPickerDialog(
       context: context,
-      builder: (context) => SimpleDialog(
-        backgroundColor: AGLDemoColors.gradientBackgroundDarkColor,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Text('Call ${contact.name}'),
-        children: [
-          for (final number in contact.numbers)
-            SimpleDialogOption(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
-              onPressed: () {
-                Navigator.pop(context);
-                ref
-                    .read(callStateProvider.notifier)
-                    .startCall(number, name: contact.name);
-              },
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.call_rounded,
-                    color: AGLDemoColors.greenColor,
-                  ),
-                  const SizedBox(width: 16),
-                  Text(number, style: const TextStyle(fontSize: 18)),
-                ],
-              ),
-            ),
-        ],
-      ),
+      title: 'Call ${contact.name}',
+      numbers: contact.numbers,
+      headerIcon: Icons.call_rounded,
+      itemIcon: Icons.call_rounded,
+      itemIconColor: AGLDemoColors.greenColor,
     );
+    if (number == null || !mounted) return;
+    await ref
+        .read(callStateProvider.notifier)
+        .startCall(number, name: contact.name);
   }
 }
 
