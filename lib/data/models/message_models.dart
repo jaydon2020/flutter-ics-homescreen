@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:bluez_obex_native/bluez_obex_native.dart';
+import 'package:flutter_ics_homescreen/data/services/phone_data_limits.dart';
 
 enum MessagesConnectionStatus { disconnected, connecting, connected, error }
 
@@ -143,7 +144,8 @@ class MessagesState {
       this.composeThread,
       this.sending = false,
       this.hasMoreMessages = false,
-      this.loadingMore = false});
+      this.loadingMore = false,
+      this.perFolderLimit = maxMessagesPerFolder});
   final MessagesConnectionStatus status;
   final String? deviceAddress;
   final String? deviceName;
@@ -159,6 +161,7 @@ class MessagesState {
   final bool sending;
   final bool hasMoreMessages;
   final bool loadingMore;
+  final int perFolderLimit;
 
   String? get sendUnavailableReason {
     if (loading || status == MessagesConnectionStatus.connecting) {
@@ -198,7 +201,8 @@ class MessagesState {
           bool clearSelection = false,
           bool? sending,
           bool? hasMoreMessages,
-          bool? loadingMore}) =>
+          bool? loadingMore,
+          int? perFolderLimit}) =>
       MessagesState(
           status: status ?? this.status,
           deviceAddress: deviceAddress ?? this.deviceAddress,
@@ -216,5 +220,6 @@ class MessagesState {
               clearSelection ? null : composeThread ?? this.composeThread,
           sending: sending ?? this.sending,
           hasMoreMessages: hasMoreMessages ?? this.hasMoreMessages,
-          loadingMore: loadingMore ?? this.loadingMore);
+          loadingMore: loadingMore ?? this.loadingMore,
+          perFolderLimit: perFolderLimit ?? this.perFolderLimit);
 }

@@ -407,19 +407,31 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
           if (showLoadMore && index == threads.length) {
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Center(
-                child: GenericButton(
-                  key: const ValueKey('load-more-messages'),
-                  height: 130,
-                  width: 501,
-                  text: state.loadingMore
-                      ? 'Loading more messages…'
-                      : 'Load more messages',
-                  onTap: () {
-                    if (state.syncing || state.loadingMore) return;
-                    ref.read(messagesProvider.notifier).loadMore();
-                  },
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Showing up to ${state.perFolderLimit} newest messages per folder, regardless of age.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: AGLDemoColors.periwinkleColor,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  GenericButton(
+                    key: const ValueKey('load-more-messages'),
+                    height: 130,
+                    width: 501,
+                    text: state.loadingMore
+                        ? 'Loading more messages…'
+                        : 'Load more messages',
+                    onTap: () {
+                      if (state.syncing || state.loadingMore) return;
+                      ref.read(messagesProvider.notifier).loadMore();
+                    },
+                  ),
+                ],
               ),
             );
           }

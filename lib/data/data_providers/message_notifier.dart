@@ -431,7 +431,8 @@ class MessageNotifier extends Notifier<MessagesState> {
             threads: _group(items),
             totalCount: items.length,
             loadedCount: items.where((item) => item.body != null).length,
-            hasMoreMessages: _hasMoreInbox || _hasMoreSent);
+            hasMoreMessages: _hasMoreInbox || _hasMoreSent,
+            perFolderLimit: maxMessagesPerFolder);
         await _persist(generation);
         await _downloadBodies(backend, generation, items);
       } catch (error) {
@@ -502,11 +503,15 @@ class MessageNotifier extends Notifier<MessagesState> {
         final merged = byPath.values.toList()
           ..sort((a, b) => b.time.compareTo(a.time));
         _remotePaths.addAll(added.map((item) => item.props.objectPath));
+        final perFolder =
+            _inboxOffset > _sentOffset ? _inboxOffset : _sentOffset;
         state = state.copyWith(
           threads: _group(merged),
           totalCount: merged.length,
           loadedCount: merged.where((item) => item.body != null).length,
           hasMoreMessages: _hasMoreInbox || _hasMoreSent,
+          perFolderLimit:
+              perFolder > maxMessagesPerFolder ? perFolder : maxMessagesPerFolder,
         );
         if (added.isNotEmpty) {
           await _downloadBodies(backend, generation, added);
