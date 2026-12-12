@@ -384,12 +384,26 @@ class MessageNotifier extends Notifier<MessagesState> {
     _check(generation, backend);
     if (failures > 0 || bodyLimited || timeLimited) {
       state = state.copyWith(
-          error:
-              '${bodyLimited ? 'Message text limit reached (8 MiB). ' : ''}'
+          error: '${bodyLimited ? 'Message text limit reached (8 MiB). ' : ''}'
               '${timeLimited ? 'Download paused to keep sync responsive. ' : ''}'
               '${failures > 0 ? '$failures messages could not be downloaded (maximum 1 MiB per message). ' : ''}'
               'Downloaded messages are available. Refresh retries missing bodies within this limit.');
     }
+  }
+
+  // Revalidate the window the user has already loaded, not the entire phone.
+  Future<({List<BlueZObexMessageProps> items, int offset, bool hasMore})>
+      _listWindow(MapObexBackend backend, String folder, int generation,
+          int count) async {
+    final items = <BlueZObexMessageProps>[];
+    var hasMore = true;
+    do {
+      final page =
+          await _listPage(backend, folder, generation, offset: items.length);
+      items.addAll(page);
+      hasMore = page.length == maxMessagesPerFolder;
+    } while (hasMore && items.length < count);
+    return (items: items, offset: items.length, hasMore: hasMore);
   }
 
   List<MessageItem> _mergeFolderRefresh({
@@ -406,26 +420,26 @@ class MessageNotifier extends Notifier<MessagesState> {
             body: oldByKey[MessageItem(props: props).cacheKey]?.body,
           ),
     ];
-    if (!preserveOlderPages ||
-        latestPage.length < maxMessagesPerFolder ||
-        latestItems.isEmpty) {
-      return latestItems;
-    }
-    final latestPaths = {
-      for (final props in latestPage) props.objectPath,
-    };
-    final cutoff = latestItems
-        .map((item) => item.time)
+    if (!preserveOlderPages) return latestItems;
+    // Handles survive OBEX session changes; full object paths do not.
+    final handles = {for (final props in latestPage) _handle(props)};
+    // Missing boundary ties may be displaced by arrivals. Keep them until a
+    // complete listing can distinguish displacement from external deletion.
+    final cutoff = latestPage
+        .map((props) => MessageItem(props: props).time)
         .reduce((a, b) => a.isBefore(b) ? a : b);
     return [
       ...latestItems,
       for (final item in existing)
         if (!item.props.deleted &&
-            !latestPaths.contains(item.props.objectPath) &&
-            item.time.isBefore(cutoff))
+            !handles.contains(_handle(item.props)) &&
+            !item.time.isAfter(cutoff))
           item,
     ];
   }
+
+  String _handle(BlueZObexMessageProps props) =>
+      props.objectPath.split('/').last;
 
   Future<void> refresh() {
     if (state.syncing ||
@@ -444,42 +458,49 @@ class MessageNotifier extends Notifier<MessagesState> {
         await backend
             .setFolder('/telecom/msg')
             .timeout(const Duration(seconds: 10));
-        final inbox = await _listPage(backend, 'inbox', generation, offset: 0);
-        final sent = await _listPage(backend, 'sent', generation, offset: 0);
-        _check(generation, backend);
         final existingItems = _items;
-        final oldByKey = {for (final item in existingItems) item.cacheKey: item};
+        final oldByKey = {
+          for (final item in existingItems) item.cacheKey: item
+        };
         final existingInbox =
             existingItems.where((item) => !item.outgoing).toList();
         final existingSent =
             existingItems.where((item) => item.outgoing).toList();
-        final hadMoreInboxPages = _inboxOffset > maxMessagesPerFolder;
-        final hadMoreSentPages = _sentOffset > maxMessagesPerFolder;
+        final inboxDepth = _inboxOffset > existingInbox.length
+            ? _inboxOffset
+            : existingInbox.length;
+        final sentDepth = _sentOffset > existingSent.length
+            ? _sentOffset
+            : existingSent.length;
+        final inbox =
+            await _listWindow(backend, 'inbox', generation, inboxDepth);
+        final sent = await _listWindow(backend, 'sent', generation, sentDepth);
+        _check(generation, backend);
         final mergedInbox = _mergeFolderRefresh(
           existing: existingInbox,
-          latestPage: inbox,
+          latestPage: inbox.items,
           oldByKey: oldByKey,
-          preserveOlderPages: hadMoreInboxPages,
+          preserveOlderPages: inbox.hasMore,
         );
         final mergedSent = _mergeFolderRefresh(
           existing: existingSent,
-          latestPage: sent,
+          latestPage: sent.items,
           oldByKey: oldByKey,
-          preserveOlderPages: hadMoreSentPages,
+          preserveOlderPages: sent.hasMore,
         );
-        _inboxOffset = mergedInbox.length;
-        _sentOffset = mergedSent.length;
-        _hasMoreInbox = inbox.length < maxMessagesPerFolder
-            ? false
-            : (hadMoreInboxPages ? _hasMoreInbox : true);
-        _hasMoreSent = sent.length < maxMessagesPerFolder
-            ? false
-            : (hadMoreSentPages ? _hasMoreSent : true);
+        _inboxOffset = inbox.offset;
+        _sentOffset = sent.offset;
+        _hasMoreInbox = inbox.hasMore;
+        _hasMoreSent = sent.hasMore;
         final items = [...mergedInbox, ...mergedSent]
           ..sort((a, b) => b.time.compareTo(a.time));
+        final retainedPaths =
+            items.map((item) => item.props.objectPath).toSet();
         _remotePaths
-          ..clear()
-          ..addAll(items.map((item) => item.props.objectPath));
+          ..retainAll(retainedPaths)
+          ..addAll([...inbox.items, ...sent.items]
+              .where((props) => !props.deleted)
+              .map((props) => props.objectPath));
         final perFolder =
             _inboxOffset > _sentOffset ? _inboxOffset : _sentOffset;
         state = state.copyWith(
@@ -519,6 +540,8 @@ class MessageNotifier extends Notifier<MessagesState> {
             .setFolder('/telecom/msg')
             .timeout(const Duration(seconds: 10));
         final fetched = <BlueZObexMessageProps>[];
+        var inboxOffset = _inboxOffset, sentOffset = _sentOffset;
+        var hasMoreInbox = _hasMoreInbox, hasMoreSent = _hasMoreSent;
         if (_hasMoreInbox) {
           final page = await _listPage(
             backend,
@@ -526,8 +549,8 @@ class MessageNotifier extends Notifier<MessagesState> {
             generation,
             offset: _inboxOffset,
           );
-          _inboxOffset += page.length;
-          _hasMoreInbox = page.length >= maxMessagesPerFolder;
+          inboxOffset += page.length;
+          hasMoreInbox = page.length >= maxMessagesPerFolder;
           fetched.addAll(page);
         }
         if (_hasMoreSent) {
@@ -537,27 +560,35 @@ class MessageNotifier extends Notifier<MessagesState> {
             generation,
             offset: _sentOffset,
           );
-          _sentOffset += page.length;
-          _hasMoreSent = page.length >= maxMessagesPerFolder;
+          sentOffset += page.length;
+          hasMoreSent = page.length >= maxMessagesPerFolder;
           fetched.addAll(page);
         }
         _check(generation, backend);
-        final byPath = {
-          for (final item in _items) item.props.objectPath: item,
+        _inboxOffset = inboxOffset;
+        _sentOffset = sentOffset;
+        _hasMoreInbox = hasMoreInbox;
+        _hasMoreSent = hasMoreSent;
+        final byHandle = {
+          for (final item in _items) (item.outgoing, _handle(item.props)): item,
         };
         final oldByKey = {for (final item in _items) item.cacheKey: item};
         final added = <MessageItem>[];
         for (final props in fetched) {
-          if (props.deleted || byPath.containsKey(props.objectPath)) continue;
           final candidate = MessageItem(props: props);
+          final key = (candidate.outgoing, _handle(props));
+          if (props.deleted) {
+            byHandle.remove(key);
+            continue;
+          }
           final item = MessageItem(
             props: props,
             body: oldByKey[candidate.cacheKey]?.body,
           );
-          byPath[props.objectPath] = item;
+          byHandle[key] = item;
           added.add(item);
         }
-        final merged = byPath.values.toList()
+        final merged = byHandle.values.toList()
           ..sort((a, b) => b.time.compareTo(a.time));
         _remotePaths.addAll(added.map((item) => item.props.objectPath));
         final perFolder =
@@ -567,9 +598,11 @@ class MessageNotifier extends Notifier<MessagesState> {
           totalCount: merged.length,
           loadedCount: merged.where((item) => item.body != null).length,
           hasMoreMessages: _hasMoreInbox || _hasMoreSent,
-          perFolderLimit:
-              perFolder > maxMessagesPerFolder ? perFolder : maxMessagesPerFolder,
+          perFolderLimit: perFolder > maxMessagesPerFolder
+              ? perFolder
+              : maxMessagesPerFolder,
         );
+        await _persist(generation);
         if (added.isNotEmpty) {
           await _downloadBodies(backend, generation, added);
         }

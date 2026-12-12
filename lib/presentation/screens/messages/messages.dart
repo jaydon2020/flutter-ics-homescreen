@@ -179,6 +179,15 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(messagesProvider);
+    final phone = ref.watch(phoneDataProvider);
+    final contactsByNumber = <String, PhoneContact>{
+      if (state.deviceAddress != null &&
+          phone.contactsAddress == state.deviceAddress)
+        for (final contact in phone.contacts)
+          for (final number in contact.numbers)
+            if (_contactNumber(number).isNotEmpty)
+              _contactNumber(number): contact,
+    };
     ref.listen<MessagesState>(messagesProvider, (previous, next) {
       if (previous?.deviceAddress != next.deviceAddress) {
         setState(() {
@@ -217,7 +226,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                     Semantics(
                       key: const ValueKey('message-status'),
                       liveRegion: true,
-                      label: state.syncing
+                      label: state.syncing || state.loadingMore
                           ? 'Loading messages'
                           : state.status == MessagesConnectionStatus.connected
                               ? 'Messages loaded'
@@ -261,10 +270,10 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                       const SizedBox(height: 12),
                       PhoneInlineError(
                         message: state.error!,
-                        onRetry: () => state.status ==
-                                MessagesConnectionStatus.connected
-                            ? ref.read(messagesProvider.notifier).refresh()
-                            : ref.read(messagesProvider.notifier).retry(),
+                        onRetry: () =>
+                            state.status == MessagesConnectionStatus.connected
+                                ? ref.read(messagesProvider.notifier).refresh()
+                                : ref.read(messagesProvider.notifier).retry(),
                       ),
                     ],
                     if (state.syncing) ...[
@@ -307,9 +316,9 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                     const SizedBox(height: 12),
                     Expanded(
                       child: thread != null
-                          ? _conversation(state, thread)
+                          ? _conversation(state, thread, contactsByNumber)
                           : state.threads.isNotEmpty
-                              ? _threads(state)
+                              ? _threads(state, contactsByNumber)
                               : switch (state.status) {
                                   MessagesConnectionStatus.disconnected =>
                                     PhoneEmptyState(
@@ -341,7 +350,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                                           .retry(),
                                     ),
                                   MessagesConnectionStatus.connected =>
-                                    _threads(state),
+                                    _threads(state, contactsByNumber),
                                 },
                     ),
                   ]),
@@ -362,7 +371,36 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
         item.props.subject.toLowerCase().contains(normalized));
   }
 
-  Widget _threads(MessagesState state) {
+  String _contactNumber(String number) =>
+      normalizePhoneNumber(number).replaceFirst('+', '');
+
+  Widget _contactAvatar(
+      MessageThread thread, Map<String, PhoneContact> contactsByNumber) {
+    final photo = contactsByNumber[_contactNumber(thread.address)]?.photo;
+    final initials = Text(
+      thread.name.trim().isEmpty ? '?' : thread.name.trim()[0].toUpperCase(),
+      style: const TextStyle(color: Colors.white, fontSize: 26),
+    );
+    return CircleAvatar(
+      radius: 30,
+      backgroundColor: const Color(0xFF244EAC),
+      child: photo == null || photo.isEmpty
+          ? initials
+          : ClipOval(
+              child: Image.memory(
+                photo,
+                width: 60,
+                height: 60,
+                fit: BoxFit.cover,
+                excludeFromSemantics: true,
+                errorBuilder: (_, __, ___) => initials,
+              ),
+            ),
+    );
+  }
+
+  Widget _threads(
+      MessagesState state, Map<String, PhoneContact> contactsByNumber) {
     final threads = [
       for (final thread in state.threads)
         if (state.folder == MessageFolder.all ||
@@ -384,7 +422,9 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                   ],
           ),
     ].where((thread) => _threadMatchesQuery(thread, _searchQuery)).toList();
-    if (threads.isEmpty) {
+    final showLoadMore = state.hasMoreMessages &&
+        state.status == MessagesConnectionStatus.connected;
+    if (threads.isEmpty && !showLoadMore) {
       return PhoneEmptyState(
         icon: Icons.message_rounded,
         title: 'No messages found',
@@ -393,8 +433,6 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
             : 'No messages match your search.',
       );
     }
-    final showLoadMore = state.hasMoreMessages &&
-        state.status == MessagesConnectionStatus.connected;
     final itemCount = threads.length + 1;
     return PhoneScrollView(
       itemCount: itemCount,
@@ -412,7 +450,11 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
               return Padding(
                 padding: const EdgeInsets.symmetric(vertical: 20),
                 child: Text(
-                  'All messages loaded (total $count messages).',
+                  state.status == MessagesConnectionStatus.connected &&
+                          !state.syncing &&
+                          state.error == null
+                      ? 'All available messages listed ($count total).'
+                      : '$count messages currently listed.',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     color: AGLDemoColors.periwinkleColor,
@@ -426,6 +468,12 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (threads.isEmpty && _searchQuery.trim().isNotEmpty) ...[
+                    const Text('No matches in the loaded messages.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: AGLDemoColors.periwinkleColor)),
+                    const SizedBox(height: 16),
+                  ],
                   Text(
                     'Showing up to ${state.perFolderLimit} newest messages per folder, regardless of age.',
                     textAlign: TextAlign.center,
@@ -439,9 +487,10 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                     key: const ValueKey('load-more-messages'),
                     height: 130,
                     width: 501,
-                    text: state.loadingMore
-                        ? 'Loading...'
-                        : 'Load more messages',
+                    text:
+                        state.loadingMore ? 'Loading...' : 'Load more messages',
+                    enabled: !state.syncing,
+                    loading: state.loadingMore,
                     onTap: () {
                       if (state.syncing || state.loadingMore) return;
                       ref.read(messagesProvider.notifier).loadMore();
@@ -452,9 +501,6 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
             );
           }
           final thread = threads[index];
-          final initials = thread.name.trim().isEmpty
-              ? '?'
-              : thread.name.trim()[0].toUpperCase();
           return Material(
               color: AGLDemoColors.resolutionBlueColor,
               borderRadius: BorderRadius.circular(20),
@@ -466,12 +512,7 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
                   child: Padding(
                       padding: const EdgeInsets.all(22),
                       child: Row(children: [
-                        CircleAvatar(
-                            radius: 30,
-                            backgroundColor: const Color(0xFF244EAC),
-                            child: Text(initials,
-                                style: const TextStyle(
-                                    color: Colors.white, fontSize: 26))),
+                        _contactAvatar(thread, contactsByNumber),
                         const SizedBox(width: 18),
                         Expanded(
                             child: Column(
@@ -534,10 +575,13 @@ class _MessagesPageState extends ConsumerState<MessagesPage> {
     );
   }
 
-  Widget _conversation(MessagesState state, MessageThread thread) {
+  Widget _conversation(MessagesState state, MessageThread thread,
+      Map<String, PhoneContact> contactsByNumber) {
     final identity = '${state.deviceAddress}/${thread.id}';
     return Column(children: [
       Row(children: [
+        _contactAvatar(thread, contactsByNumber),
+        const SizedBox(width: 18),
         Expanded(
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

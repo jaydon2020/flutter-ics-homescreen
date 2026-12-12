@@ -53,7 +53,8 @@ class MessageStore {
           throw const FormatException('Message cache is corrupted');
         }
         final value = Map<String, dynamic>.from(decoded);
-        if (value['version'] != 1 || value['address'] != address.toUpperCase()) {
+        if (value['version'] != 1 ||
+            value['address'] != address.toUpperCase()) {
           throw const FormatException('Message cache does not match the phone');
         }
         final rawMessages = value['messages'];
@@ -73,7 +74,8 @@ class MessageStore {
         final recent = <MessageItem>[];
         for (final item in limited) {
           final size = item.body == null ? 0 : utf8.encode(item.body!).length;
-          if (size > maxMessageBytes || bodyBytes + size > maxMessageBodyBytes) {
+          if (size > maxMessageBytes ||
+              bodyBytes + size > maxMessageBodyBytes) {
             recent.add(MessageItem(props: item.props));
             trimmed = true;
           } else {
@@ -117,14 +119,7 @@ class MessageStore {
         .where((item) => !item.isLocal && !item.props.deleted)
         .toList()
       ..sort((a, b) => b.time.compareTo(a.time));
-    var inbox = 0, sent = 0;
-    return [
-      for (final item in sorted)
-        if (item.outgoing
-            ? sent++ < maxMessagesPerFolder
-            : inbox++ < maxMessagesPerFolder)
-          item
-    ];
+    return sorted;
   }
 
   Future<void> save(String address, List<MessageItem> messages) {
