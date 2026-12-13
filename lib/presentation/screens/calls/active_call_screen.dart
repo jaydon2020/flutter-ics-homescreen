@@ -1,9 +1,9 @@
 import 'package:flutter_ics_homescreen/export.dart';
-import 'package:flutter_ics_homescreen/presentation/screens/calls/call_avatar.dart';
+import 'package:flutter_ics_homescreen/presentation/common_widget/phone_ui.dart';
 
 class ActiveCallScreen extends ConsumerStatefulWidget {
-  const ActiveCallScreen({super.key});
-
+  const ActiveCallScreen({this.onAddCall, super.key});
+  final VoidCallback? onAddCall;
   @override
   ConsumerState<ActiveCallScreen> createState() => _ActiveCallScreenState();
 }
@@ -11,349 +11,363 @@ class ActiveCallScreen extends ConsumerStatefulWidget {
 class _ActiveCallScreenState extends ConsumerState<ActiveCallScreen> {
   bool _showKeypad = false;
   String _dtmfDigits = '';
-
-  String _formatDuration(Duration duration) {
-    String digits(int value) => value.toString().padLeft(2, '0');
-    final time =
-        '${digits(duration.inMinutes.remainder(60))}:'
-        '${digits(duration.inSeconds.remainder(60))}';
-    return duration.inHours == 0 ? time : '${digits(duration.inHours)}:$time';
-  }
-
   @override
   Widget build(BuildContext context) {
     final call = ref.watch(callStateProvider);
+    final deviceName = ref.watch(bluetoothProvider.select((bluetooth) {
+      final device = bluetooth.devices
+          .where((device) =>
+              device.connected && device.address == call.deviceAddress)
+          .firstOrNull;
+      return device == null
+          ? null
+          : device.alias.isNotEmpty
+              ? device.alias
+              : device.name;
+    }));
+    ref.listen<String?>(callStateProvider.select((c) => c.activeCallId),
+        (previous, next) {
+      if (previous != next && _dtmfDigits.isNotEmpty) {
+        setState(() => _dtmfDigits = '');
+      }
+    });
     final notifier = ref.read(callStateProvider.notifier);
     final incoming = call.status == CallStatus.incoming;
-    final showKeypad = _showKeypad && !incoming;
+    final dialing = call.status == CallStatus.dialing;
+    final enabled = call.connected && !call.busy;
+    final contacts = ref.watch(phoneDataProvider.select((p) => p.contacts));
+    final participants = call.participants
+        .where((participant) =>
+            participant.status != CallStatus.idle &&
+            participant.status != CallStatus.ended)
+        .toList();
+    final conference = !incoming &&
+        participants.any((participant) =>
+            participant.id == call.activeCallId && participant.multiparty);
+    final secondaryParticipants = [
+      for (final participant in participants)
+        if (conference ||
+            (incoming
+                ? (participant.status == CallStatus.active ||
+                    participant.status == CallStatus.held)
+                : participant.id != call.activeCallId))
+          participant,
+    ];
+    final statusTone = dialing
+        ? PhoneTone.accent
+        : incoming || call.isHeld
+            ? PhoneTone.warning
+            : PhoneTone.positive;
     final status = switch (call.status) {
-      CallStatus.dialing => 'Calling',
+      CallStatus.dialing => 'Calling…',
       CallStatus.held => 'On hold',
       CallStatus.incoming =>
         call.hasWaitingCall ? 'Call waiting' : 'Incoming call',
       CallStatus.ended => 'Call ended',
       _ => 'Connected',
     };
-    final accent = call.isHeld
-        ? AGLDemoColors.yellowColor
-        : AGLDemoColors.jordyBlueColor;
-
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final leftPadding = constraints.maxWidth >= 700 ? 120.0 : 28.0;
-        final stage = SizedBox(
-          key: const ValueKey('in-call-keypad-space'),
-          height: 488,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              AnimatedOpacity(
-                opacity: showKeypad ? 0 : 1,
-                duration: MediaQuery.disableAnimationsOf(context)
-                    ? Duration.zero
-                    : const Duration(milliseconds: 160),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CallAvatar(
-                      photo: call.photo,
-                      size: 144,
-                      iconSize: 76,
-                      backgroundColor: accent.withValues(alpha: 0.1),
-                      borderColor: accent.withValues(alpha: 0.42),
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      call.name.isEmpty ? 'Unknown caller' : call.name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      call.number,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 17,
-                        color: AGLDemoColors.periwinkleColor.withValues(
-                          alpha: 0.8,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      call.status == CallStatus.dialing || incoming
-                          ? status
-                          : '$status  •  ${_formatDuration(call.duration)}',
-                      key: const ValueKey('call-status'),
-                      style: TextStyle(
-                        color: accent,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w500,
-                      ),
+    return PhonePage(
+      title: 'Phone',
+      onBack: () => ref.read(appProvider.notifier).update(AppState.apps),
+      header: SizedBox(
+          key: const ValueKey('call-device-header'),
+          height:
+              PhoneMetrics.callDeviceBar * PhoneMetrics.callGridScale(context),
+          child: PhoneAppHeader(
+              icon: Icons.smartphone_rounded,
+              deviceName:
+                  deviceName?.isNotEmpty == true ? deviceName! : 'Phone',
+              ready: call.connected,
+              statusLabel: call.connected ? 'Connected' : 'Disconnected')),
+      child: PhoneCallLayout(
+        caller: Semantics(
+          liveRegion: incoming || dialing,
+          child: PhoneCallerInfo(
+            large: true,
+            showStatusDot:
+                !incoming && !dialing && call.status != CallStatus.ended,
+            animateAvatarGlow: call.status != CallStatus.ended,
+            icon: conference ? Icons.groups_rounded : Icons.person_rounded,
+            name: conference ? 'Conference call' : call.name,
+            number: conference
+                ? '${participants.length} participants'
+                : call.number,
+            photo: conference ? null : call.photo,
+            status: incoming || dialing
+                ? status
+                : '$status • ${formatPhoneCallDuration(call.duration)}',
+            avatarSize: PhoneMetrics.callProfileAvatarSize(context),
+            tone: statusTone,
+          ),
+        ),
+        participants: secondaryParticipants.isEmpty
+            ? null
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var index = 0;
+                      index < secondaryParticipants.length;
+                      index++) ...[
+                    if (index > 0) const SizedBox(height: PhoneSpace.sm),
+                    _ParticipantPill(
+                      participant: secondaryParticipants[index],
+                      photo: matchPhoneContact(
+                        contacts,
+                        number: secondaryParticipants[index].number,
+                        name: secondaryParticipants[index].name,
+                      )?.photo,
                     ),
                   ],
-                ),
-              ),
-              IgnorePointer(
-                ignoring: !showKeypad,
-                child: ExcludeSemantics(
-                  excluding: !showKeypad,
-                  child: AnimatedOpacity(
-                    opacity: showKeypad ? 1 : 0,
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 160),
-                    curve: Curves.easeOutCubic,
-                    child: _buildKeypad(),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-        final actions = Column(
-          key: const ValueKey('in-call-controls'),
-          children: [
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 24,
-              runSpacing: 16,
-              children: [
-                if (incoming) ...[
-                  _CallAction(
-                    icon: Icons.call_rounded,
-                    label: 'Answer',
-                    fillColor: AGLDemoColors.greenColor,
-                    onPressed: () {
-                      setState(() => _showKeypad = false);
-                      notifier.acceptCall();
-                    },
-                  ),
-                  _CallAction(
-                    icon: Icons.call_end_rounded,
-                    label: 'Reject',
-                    fillColor: AGLDemoColors.redProgressStrokeColor,
-                    onPressed: () {
-                      setState(() => _showKeypad = false);
-                      notifier.rejectCall();
-                    },
-                  ),
-                ] else ...[
-                  _CallAction(
-                    icon: call.isMuted
-                        ? Icons.mic_off_rounded
-                        : Icons.mic_rounded,
-                    label: call.isMuted ? 'Unmute' : 'Mute',
-                    selected: call.isMuted,
-                    selectedColor: AGLDemoColors.yellowColor,
-                    onPressed: notifier.toggleMute,
-                  ),
-                  _CallAction(
-                    icon: Icons.dialpad_rounded,
-                    label: _showKeypad ? 'Hide keypad' : 'Keypad',
-                    selected: _showKeypad,
-                    onPressed: () =>
-                        setState(() => _showKeypad = !_showKeypad),
-                  ),
-                  if (call.canSwap)
-                    _CallAction(
-                      icon: Icons.swap_calls_rounded,
-                      label: 'Swap',
-                      onPressed: notifier.swapCalls,
-                    ),
-                  if (call.canMerge)
-                    _CallAction(
-                      icon: Icons.call_merge_rounded,
-                      label: 'Merge',
-                      onPressed: notifier.createMultiparty,
-                    ),
                 ],
-              ],
-            ),
-            if (call.error != null) ...[
-              const SizedBox(height: 12),
-              Container(
-                constraints: const BoxConstraints(minHeight: 48),
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  color: AGLDemoColors.redProgressStrokeColor.withValues(
-                    alpha: .14,
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  call.error!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white),
-                ),
               ),
-            ],
-            if (!incoming) ...[
-              const SizedBox(height: 20),
-              _CallAction(
-                icon: Icons.call_end_rounded,
-                label: call.canSwap ? 'End & swap' : 'End call',
-                fillColor: AGLDemoColors.redProgressStrokeColor,
-                onPressed:
-                    call.canSwap ? notifier.releaseAndSwap : notifier.endCall,
-              ),
-            ],
-          ],
-        );
-        final controls = Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [stage, const SizedBox(height: 24), actions],
-        );
-
-        return SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            leftPadding,
-            20,
-            constraints.maxWidth >= 700 ? 72 : 28,
-            160,
-          ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: 980,
-                minHeight: constraints.maxHeight > 180
-                    ? constraints.maxHeight - 180
-                    : 0,
-              ),
-              child: Center(child: controls),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildKeypad() {
-    return Column(
-      children: [
-        SizedBox(
-          height: 48,
-          width: double.infinity,
-          child: _dtmfDigits.isEmpty
-              ? const SizedBox.shrink()
-              : FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    _dtmfDigits,
-                    key: const ValueKey('dtmf-digits'),
-                    style: const TextStyle(
-                      fontSize: 40,
-                      fontWeight: FontWeight.w500,
-                      letterSpacing: 3,
-                      color: Colors.white,
-                      fontFeatures: [FontFeature.tabularFigures()],
+        error: call.error == null
+            ? null
+            : PhoneInlineError(
+                message: call.error!, onDismiss: notifier.clearError),
+        keypad: !_showKeypad || incoming
+            ? null
+            : LayoutBuilder(builder: (context, keypadSpace) {
+                const headerHeight = 52.0;
+                const spacing = PhoneSpace.sm;
+                final keyHeight = ((keypadSpace.maxHeight -
+                            headerHeight -
+                            spacing -
+                            3 * PhoneSpace.sm) /
+                        4)
+                    .clamp(68.0, 108.0);
+                return SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    SizedBox(
+                      height: headerHeight,
+                      child: Row(children: [
+                        Expanded(
+                          child: PhoneText(
+                            _dtmfDigits.isEmpty ? 'Enter digits' : _dtmfDigits,
+                            key: const ValueKey('dtmf-digits'),
+                            role: PhoneTextRole.title,
+                            tone: _dtmfDigits.isEmpty
+                                ? PhoneTone.muted
+                                : PhoneTone.primary,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        TextButton.icon(
+                          onPressed: () => setState(() => _showKeypad = false),
+                          icon:
+                              const Icon(Icons.keyboard_hide_rounded, size: 24),
+                          label: const Text('Hide keypad'),
+                        ),
+                      ]),
                     ),
-                  ),
-                ),
+                    const SizedBox(height: spacing),
+                    PhoneKeypad(
+                      key: const ValueKey('in-call-keypad'),
+                      keyPrefix: 'dtmf-key',
+                      keyHeight: keyHeight,
+                      onKeyPressed: (digit) {
+                        if (ref.read(callStateProvider).busy) return;
+                        setState(() => _dtmfDigits += digit);
+                        notifier.sendTones(digit);
+                      },
+                    ),
+                  ]),
+                );
+              }),
+        controls: PhoneCallControls(
+          firstRow: incoming
+              ? const [null, null]
+              : [
+                  PhoneActionButton(
+                      label: call.isMuted ? 'Unmute' : 'Mute',
+                      icon: call.isMuted
+                          ? Icons.mic_off_rounded
+                          : Icons.mic_rounded,
+                      kind: PhoneActionKind.utility,
+                      tone: PhoneTone.warning,
+                      selected: call.isMuted,
+                      isToggle: true,
+                      onPressed:
+                          enabled && !dialing ? notifier.toggleMute : null),
+                  PhoneActionButton(
+                      label: _showKeypad ? 'Hide keypad' : 'Keypad',
+                      tooltip: _showKeypad ? 'Hide keypad' : 'Keypad',
+                      icon: Icons.dialpad_rounded,
+                      kind: PhoneActionKind.utility,
+                      selected: _showKeypad,
+                      isToggle: true,
+                      onPressed: enabled && !dialing
+                          ? () => setState(() => _showKeypad = !_showKeypad)
+                          : null),
+                ],
+          secondRow: [
+            if (!incoming && call.canSwap)
+              PhoneActionButton(
+                  label: 'Swap',
+                  icon: Icons.swap_calls_rounded,
+                  kind: PhoneActionKind.utility,
+                  onPressed: enabled ? notifier.swapCalls : null)
+            else if (!incoming && !conference)
+              PhoneActionButton(
+                  label: call.isHeld ? 'Resume' : 'Hold',
+                  icon: call.isHeld
+                      ? Icons.play_arrow_rounded
+                      : Icons.pause_rounded,
+                  kind: PhoneActionKind.utility,
+                  tone: PhoneTone.warning,
+                  selected: call.isHeld,
+                  isToggle: true,
+                  onPressed: enabled && !dialing ? notifier.toggleHold : null)
+            else
+              null,
+            if (!incoming && call.canMerge)
+              PhoneActionButton(
+                  label: 'Merge',
+                  icon: Icons.call_merge_rounded,
+                  kind: PhoneActionKind.utility,
+                  onPressed: enabled ? notifier.createMultiparty : null)
+            else if (!incoming && !conference && !call.canSwap)
+              PhoneActionButton(
+                  label: 'Add call',
+                  icon: Icons.add_rounded,
+                  kind: PhoneActionKind.utility,
+                  onPressed: enabled && !dialing ? widget.onAddCall : null)
+            else
+              null,
+          ],
+          waitingHint: incoming && call.hasWaitingCall
+              ? PhoneText(
+                  callWaitingHint(call),
+                  role: PhoneTextRole.caption,
+                  tone: PhoneTone.muted,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center)
+              : null,
+          waitingAction: incoming && call.hasActiveCall
+              ? PhoneActionButton(
+                  key: const ValueKey('call-end-active-answer'),
+                  label: answerAndEndCallLabel(call),
+                  icon: Icons.phone_forwarded_rounded,
+                  kind: PhoneActionKind.secondary,
+                  tone: PhoneTone.warning,
+                  onPressed: enabled ? notifier.releaseAndAnswer : null)
+              : null,
+          destructive: PhoneActionButton(
+              key: ValueKey(incoming ? 'incoming-decline' : 'call-end-action'),
+              label: incoming
+                  ? 'Decline'
+                  : call.canSwap
+                      ? 'End & swap'
+                      : 'End call',
+              tooltip: incoming ? 'Decline call' : null,
+              icon: Icons.call_end_rounded,
+              tone: PhoneTone.negative,
+              kind: PhoneActionKind.callPrimary,
+              onPressed: !enabled
+                  ? null
+                  : incoming
+                      ? notifier.rejectCall
+                      : call.canSwap
+                          ? notifier.releaseAndSwap
+                          : notifier.endCall),
+          answer: incoming
+              ? PhoneActionButton(
+                  key: const ValueKey('incoming-answer'),
+                  label: 'Answer',
+                  tooltip: 'Answer call',
+                  icon: Icons.call_rounded,
+                  tone: PhoneTone.positive,
+                  kind: PhoneActionKind.callPrimary,
+                  onPressed: enabled && !call.requiresReleaseToAnswer
+                      ? () {
+                          setState(() => _showKeypad = false);
+                          notifier.acceptCall();
+                        }
+                      : null)
+              : null,
         ),
-        const SizedBox(height: 16),
-        PhoneKeypad(
-          key: const ValueKey('in-call-keypad'),
-          keyPrefix: 'dtmf-key',
-          onKeyPressed: (digit) {
-            if (ref.read(callStateProvider).busy) return;
-            setState(() => _dtmfDigits += digit);
-            ref.read(callStateProvider.notifier).sendTones(digit);
-          },
-        ),
-      ],
+      ),
     );
   }
 }
 
-class _CallAction extends ConsumerWidget {
-  const _CallAction({
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-    this.selected = false,
-    this.selectedColor = AGLDemoColors.jordyBlueColor,
-    this.fillColor,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onPressed;
-  final bool selected;
-  final Color selectedColor;
-  final Color? fillColor;
+class _ParticipantPill extends StatelessWidget {
+  const _ParticipantPill({required this.participant, this.photo});
+  final CallParticipant participant;
+  final Uint8List? photo;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final call = ref.watch(callStateProvider);
-    final enabled = call.connected && !call.busy;
-    final color = fillColor ?? selectedColor;
-    return Semantics(
-      button: true,
-      enabled: enabled,
-      selected: selected,
-      label: label,
-      child: SizedBox(
-        width: 104,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SizedBox.square(
-              dimension: 96,
-              child: ElevatedButton(
-                onPressed: enabled ? onPressed : null,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor:
-                      fillColor ??
-                      (selected
-                          ? color.withValues(alpha: 0.24)
-                          : AGLDemoColors.resolutionBlueColor),
-                  foregroundColor: fillColor == null && !selected
-                      ? Colors.white
-                      : fillColor == null
-                      ? color
-                      : Colors.white,
-                  elevation: fillColor == null ? 0 : 3,
-                  padding: EdgeInsets.zero,
-                  shape: const CircleBorder(),
-                  side: fillColor == null
-                      ? BorderSide(
-                          color: selected
-                              ? color
-                              : AGLDemoColors.jordyBlueColor.withValues(
-                                  alpha: 0.22,
-                                ),
-                        )
-                      : BorderSide.none,
-                ),
-                child: Icon(icon, size: 57),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.fade,
-              softWrap: false,
-              style: TextStyle(
-                fontSize: 15,
-                color: selected
-                    ? color
-                    : AGLDemoColors.periwinkleColor.withValues(alpha: 0.86),
-              ),
-            ),
-          ],
+  Widget build(BuildContext context) {
+    final colors = PhoneTheme.colors(context);
+    final name = participant.name.isNotEmpty
+        ? participant.name
+        : participant.number.isNotEmpty
+            ? participant.number
+            : 'Unknown caller';
+    final statusLabel = switch (participant.status) {
+      CallStatus.incoming => 'Incoming',
+      CallStatus.held =>
+        participant.multiparty ? 'Conference on hold' : 'On hold',
+      CallStatus.active =>
+        participant.multiparty ? 'In conference' : 'Active',
+      CallStatus.dialing => 'Calling…',
+      _ => '',
+    };
+    final accentTone = participant.status == CallStatus.held
+        ? PhoneTone.warning
+        : participant.status == CallStatus.active && !participant.multiparty
+            ? PhoneTone.positive
+            : PhoneTone.muted;
+    final accentColor = colors.tone(accentTone);
+    final tinted = accentTone != PhoneTone.muted;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+          PhoneSpace.sm, PhoneSpace.xs, PhoneSpace.lg, PhoneSpace.xs),
+      decoration: BoxDecoration(
+        color: tinted
+            ? accentColor.withValues(alpha: 0.14)
+            : colors.scheme.surface,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(
+          color: tinted
+              ? accentColor.withValues(alpha: 0.55)
+              : colors.scheme.primary.withValues(alpha: 0.35),
         ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CallAvatar(
+            photo: photo,
+            size: 36,
+            initials: name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase(),
+          ),
+          const SizedBox(width: PhoneSpace.sm),
+          Flexible(
+            child: RichText(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              text: TextSpan(
+                style: PhoneTheme.text(context, PhoneTextRole.subtitle),
+                children: [
+                  TextSpan(
+                    text: '$name  •  ',
+                    style: TextStyle(color: colors.scheme.onSurface),
+                  ),
+                  TextSpan(
+                    text: statusLabel,
+                    style: TextStyle(
+                      color:
+                          tinted ? accentColor : colors.scheme.onSurfaceVariant,
+                      fontWeight: tinted ? FontWeight.w600 : FontWeight.normal,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

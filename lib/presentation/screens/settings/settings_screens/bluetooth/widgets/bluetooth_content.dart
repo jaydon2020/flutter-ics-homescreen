@@ -148,90 +148,98 @@ class _PairedDeviceTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = device.connected || busy;
 
-    return Container(
-      height: 130,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          stops: selected ? const [0, 0.01, 0.8] : const [0.1, 1],
-          colors: selected
-              ? [
-                  Colors.white,
-                  Colors.blue,
-                  const Color.fromARGB(16, 41, 98, 255),
-                ]
-              : [Colors.black, Colors.black12],
+    return Material(
+      color: Colors.transparent,
+      child: Ink(
+        height: 130,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            stops: selected ? const [0, 0.01, 0.8] : const [0.1, 1],
+            colors: selected
+                ? [
+                    Colors.white,
+                    Colors.blue,
+                    const Color.fromARGB(16, 41, 98, 255),
+                  ]
+                : [Colors.black, Colors.black12],
+          ),
         ),
-      ),
-      child: InkWell(
-        onTap: busy || device.connected
-            ? null
-            : () => connectBluetoothDevice(ref, device),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 24),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  bluetoothDeviceName(device),
-                  style: TextStyle(
-                    color:
-                        selected ? Colors.white : AGLDemoColors.periwinkleColor,
-                    fontSize: 40,
-                  ),
-                ),
-              ),
-              if (busy) ...[
-                Padding(
-                  padding: const EdgeInsets.only(right: 15),
-                  child: Text(
-                    _statusLabel,
-                    style: const TextStyle(fontSize: 26),
-                  ),
-                ),
-                const SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: CircularProgressIndicator(strokeWidth: 3),
-                ),
-              ] else ...[
-                if (device.connected)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF1C2D92),
-                        side: const BorderSide(
-                          color: Color(0xFF285DF4),
-                          width: 2,
-                        ),
-                      ),
-                      onPressed: () => _disconnect(context, ref, device),
-                      child: const Padding(
-                        padding: EdgeInsets.all(18),
-                        child: Text(
-                          'Disconnect',
-                          style: TextStyle(
-                            color: Color(0xFFC1D8FF),
-                            fontSize: 26,
-                          ),
-                        ),
+        child: InkWell(
+          onTap: busy || device.connected
+              ? null
+              : () => connectBluetoothDevice(ref, device),
+          child: Align(
+            alignment: Alignment.center,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 24),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      bluetoothDeviceName(device),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: selected
+                            ? Colors.white
+                            : AGLDemoColors.periwinkleColor,
+                        fontSize: 40,
                       ),
                     ),
                   ),
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: () => _showForgetDialog(context, ref, device),
-                  icon: const Icon(
-                    Icons.close,
-                    color: AGLDemoColors.periwinkleColor,
-                    size: 48,
-                  ),
-                ),
-              ],
-            ],
+                  if (busy) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(right: 15),
+                      child: Text(
+                        _statusLabel,
+                        style: const TextStyle(fontSize: 26),
+                      ),
+                    ),
+                    const SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: CircularProgressIndicator(strokeWidth: 3),
+                    ),
+                  ] else ...[
+                    if (device.connected)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF1C2D92),
+                            side: const BorderSide(
+                              color: Color(0xFF285DF4),
+                              width: 2,
+                            ),
+                          ),
+                          onPressed: () => _disconnect(context, ref, device),
+                          child: const Padding(
+                            padding: EdgeInsets.all(18),
+                            child: Text(
+                              'Disconnect',
+                              style: TextStyle(
+                                color: Color(0xFFC1D8FF),
+                                fontSize: 26,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    IconButton(
+                      padding: EdgeInsets.zero,
+                      onPressed: () => _showForgetDialog(context, ref, device),
+                      icon: const Icon(
+                        Icons.close,
+                        color: AGLDemoColors.periwinkleColor,
+                        size: 48,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         ),
       ),

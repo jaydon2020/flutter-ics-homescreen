@@ -31,11 +31,8 @@ class _BluetoothScanContentState extends ConsumerState<BluetoothScanContent> {
 
   @override
   void dispose() {
-    // exitScanMode stops discovery regardless of how the page is left
-    // (back gesture, button, or programmatic navigation).
-    // NOTE: ref.read() is NOT safe inside dispose() in Riverpod because the
-    // ref is already detached — use the cached notifier instead.
-    unawaited(_notifier.exitScanMode());
+    // Scan mode exit is driven by BluetoothNotifier listening to appProvider
+    // so provider state is never mutated synchronously inside State.dispose().
     super.dispose();
   }
 
@@ -145,7 +142,8 @@ class _BluetoothScanContentState extends ConsumerState<BluetoothScanContent> {
                   ],
                 ),
         ),
-        if (state.scanTimedOut)
+        if (state.scanTimedOut ||
+            (!state.scanning && state.busyAddress == null)) ...[
           Padding(
             padding: const EdgeInsets.only(bottom: 150),
             child: GenericButton(
@@ -155,7 +153,9 @@ class _BluetoothScanContentState extends ConsumerState<BluetoothScanContent> {
               onTap: () => _notifier.enterScanMode(),
             ),
           ),
-        SizedBox(height: state.scanTimedOut ? 100 : 250),
+          const SizedBox(height: 100),
+        ] else
+          const SizedBox(height: 380),
       ],
     );
   }
@@ -205,50 +205,62 @@ class _DiscoveredDeviceTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Container(
-      height: 130,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          stops: busy ? const [0, 0.01, 0.8] : const [0.1, 1],
-          colors: busy
-              ? <Color>[
-                  Colors.white,
-                  Colors.blue,
-                  const Color.fromARGB(16, 41, 98, 255),
-                ]
-              : <Color>[Colors.black, Colors.black12],
+    return Material(
+      color: Colors.transparent,
+      child: Ink(
+        height: 130,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            stops: busy ? const [0, 0.01, 0.8] : const [0.1, 1],
+            colors: busy
+                ? <Color>[
+                    Colors.white,
+                    Colors.blue,
+                    const Color.fromARGB(16, 41, 98, 255),
+                  ]
+                : <Color>[Colors.black, Colors.black12],
+          ),
         ),
-      ),
-      child: InkWell(
-        onTap: disabled ? null : () => connectBluetoothDevice(ref, device),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 24),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  bluetoothDeviceName(device),
-                  style: TextStyle(
-                    color: busy ? Colors.white : AGLDemoColors.periwinkleColor,
-                    fontSize: 40,
+        child: InkWell(
+          onTap: disabled ? null : () => connectBluetoothDevice(ref, device),
+          child: Align(
+            alignment: Alignment.center,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 24),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      bluetoothDeviceName(device),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: busy
+                            ? Colors.white
+                            : AGLDemoColors.periwinkleColor,
+                        fontSize: 40,
+                      ),
+                    ),
                   ),
-                ),
+                  if (busy) ...[
+                    const Padding(
+                      padding: EdgeInsets.only(right: 24),
+                      child: Text(
+                        'Connecting...',
+                        style: TextStyle(fontSize: 26),
+                      ),
+                    ),
+                    const SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: CircularProgressIndicator(strokeWidth: 3),
+                    ),
+                  ],
+                ],
               ),
-              if (busy) ...[
-                const Padding(
-                  padding: EdgeInsets.only(right: 24),
-                  child: Text('Connecting...', style: TextStyle(fontSize: 26)),
-                ),
-                const SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: CircularProgressIndicator(strokeWidth: 3),
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),

@@ -23,6 +23,8 @@ List<Page<dynamic>> onGenerateAppViewPages(
       return [AppsPage.page()];
     case AppState.phone:
       return [CallsPage.page()];
+    case AppState.messages:
+      return [MessagesPage.page()];
     case AppState.media:
       return [MediaPage.page()];
     case AppState.settings:

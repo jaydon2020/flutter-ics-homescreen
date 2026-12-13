@@ -18,7 +18,7 @@ class VolumeBarState extends ConsumerState<VolumeBar> {
   void increaseVolume() {
     final call = ref.read(callStateProvider);
     if (call.hasCall) {
-      final volume = (call.speakerVolume ?? 8) + 1;
+      final volume = ((call.speakerVolume ?? 8) + 1).clamp(0, 15);
       ref.read(callStateProvider.notifier).setSpeakerVolume(volume);
       return;
     }
@@ -33,7 +33,7 @@ class VolumeBarState extends ConsumerState<VolumeBar> {
   void decreaseVolume() {
     final call = ref.read(callStateProvider);
     if (call.hasCall) {
-      final volume = (call.speakerVolume ?? 8) - 1;
+      final volume = ((call.speakerVolume ?? 8) - 1).clamp(0, 15);
       ref.read(callStateProvider.notifier).setSpeakerVolume(volume);
       return;
     }
@@ -67,8 +67,10 @@ class VolumeBarState extends ConsumerState<VolumeBar> {
     final controlsCallVolume = call.hasCall;
     final mediaVolume =
         ref.watch(audioStateProvider.select((audio) => audio.volume));
+    final maxVolume = controlsCallVolume ? 15.0 : 100.0;
     final volumeValue =
-        controlsCallVolume ? (call.speakerVolume ?? 8).toDouble() : mediaVolume;
+        (controlsCallVolume ? (call.speakerVolume ?? 8).toDouble() : mediaVolume)
+            .clamp(0.0, maxVolume);
     final isPlaying = ref.watch(playStateProvider);
 
     return Column(
@@ -99,6 +101,9 @@ class VolumeBarState extends ConsumerState<VolumeBar> {
                 height: 68.0,
                 width: 56.0,
                 child: IconButton(
+                  tooltip: controlsCallVolume
+                      ? 'Increase call volume'
+                      : 'Increase volume',
                   padding: EdgeInsets.zero,
                   color: AGLDemoColors.periwinkleColor,
                   onPressed: () {
@@ -133,13 +138,17 @@ class VolumeBarState extends ConsumerState<VolumeBar> {
                             //RoundSliderOverlayShape(overlayRadius: 0.0),
                             SliderComponentShape.noOverlay,
                       ),
-                      child: Slider(
-                        min: 0,
-                        max: controlsCallVolume ? 15 : 100,
-                        value: volumeValue.toDouble(),
-                        divisions: controlsCallVolume ? 15 : 10,
-                        onChanged: controlsCallVolume ? (_) {} : setVolume,
-                        onChangeEnd: controlsCallVolume ? setVolume : null,
+                      child: Semantics(
+                        label: controlsCallVolume
+                            ? 'Call volume'
+                            : 'Media volume',
+                        child: Slider(
+                          min: 0,
+                          max: maxVolume,
+                          value: volumeValue,
+                          divisions: controlsCallVolume ? 15 : 10,
+                          onChanged: setVolume,
+                        ),
                       ),
                     ),
                   ),
@@ -149,6 +158,9 @@ class VolumeBarState extends ConsumerState<VolumeBar> {
                 height: 56.0,
                 width: 56.0,
                 child: IconButton(
+                  tooltip: controlsCallVolume
+                      ? 'Decrease call volume'
+                      : 'Decrease volume',
                   padding: EdgeInsets.zero,
                   color: AGLDemoColors.periwinkleColor,
                   onPressed: () {
@@ -183,6 +195,7 @@ class VolumeBarState extends ConsumerState<VolumeBar> {
           ),
           //alignment: Alignment.topLeft,
           child: IconButton(
+              tooltip: isPlaying ? 'Pause' : 'Play',
               padding: EdgeInsets.zero,
               color: AGLDemoColors.periwinkleColor,
               onPressed: () {

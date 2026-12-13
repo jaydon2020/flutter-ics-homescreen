@@ -70,92 +70,100 @@ class _BluetoothDemoContentState extends ConsumerState<BluetoothDemoContent> {
             separatorBuilder: (_, __) => const SizedBox(height: 8),
             itemBuilder: (context, index) {
               final selected = _connectedIndex == index;
-              return Container(
-                height: 130,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    stops: selected ? const [0, 0.01, 0.8] : const [0.1, 1],
-                    colors: selected
-                        ? const [
-                            Colors.white,
-                            Colors.blue,
-                            Color.fromARGB(16, 41, 98, 255),
-                          ]
-                        : const [Colors.black, Colors.black12],
-                  ),
-                ),
-                child: InkWell(
-                  onTap: () => _connect(index),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 17,
-                      horizontal: 24,
+              return Material(
+                color: Colors.transparent,
+                child: Ink(
+                  height: 130,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      stops: selected ? const [0, 0.01, 0.8] : const [0.1, 1],
+                      colors: selected
+                          ? const [
+                              Colors.white,
+                              Colors.blue,
+                              Color.fromARGB(16, 41, 98, 255),
+                            ]
+                          : const [Colors.black, Colors.black12],
                     ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _devices[index],
-                            style: TextStyle(
-                              color: selected
-                                  ? Colors.white
-                                  : AGLDemoColors.periwinkleColor,
-                              fontSize: 40,
-                            ),
-                          ),
+                  ),
+                  child: InkWell(
+                    onTap: () => _connect(index),
+                    child: Align(
+                      alignment: Alignment.center,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 17,
+                          horizontal: 24,
                         ),
-                        if (selected && _connecting) ...[
-                          const Padding(
-                            padding: EdgeInsets.only(right: 15),
-                            child: Text(
-                              'Connecting...',
-                              style: TextStyle(fontSize: 26),
-                            ),
-                          ),
-                          const SizedBox(
-                            width: 48,
-                            height: 48,
-                            child: CircularProgressIndicator(strokeWidth: 3),
-                          ),
-                        ] else ...[
-                          if (selected)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF1C2D92),
-                                  side: const BorderSide(
-                                    color: Color(0xFF285DF4),
-                                    width: 2,
-                                  ),
-                                ),
-                                onPressed: () => _disconnect(index),
-                                child: const Padding(
-                                  padding: EdgeInsets.all(18),
-                                  child: Text(
-                                    'Disconnect',
-                                    style: TextStyle(
-                                      color: Color(0xFFC1D8FF),
-                                      fontSize: 26,
-                                    ),
-                                  ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                _devices[index],
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: selected
+                                      ? Colors.white
+                                      : AGLDemoColors.periwinkleColor,
+                                  fontSize: 40,
                                 ),
                               ),
                             ),
-                          IconButton(
-                            padding: EdgeInsets.zero,
-                            onPressed: () => _remove(index),
-                            icon: const Icon(
-                              Icons.close,
-                              color: AGLDemoColors.periwinkleColor,
-                              size: 48,
-                            ),
-                          ),
-                        ],
-                      ],
+                            if (selected && _connecting) ...[
+                              const Padding(
+                                padding: EdgeInsets.only(right: 15),
+                                child: Text(
+                                  'Connecting...',
+                                  style: TextStyle(fontSize: 26),
+                                ),
+                              ),
+                              const SizedBox(
+                                width: 48,
+                                height: 48,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 3),
+                              ),
+                            ] else ...[
+                              if (selected)
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: ElevatedButton(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: const Color(0xFF1C2D92),
+                                      side: const BorderSide(
+                                        color: Color(0xFF285DF4),
+                                        width: 2,
+                                      ),
+                                    ),
+                                    onPressed: () => _disconnect(index),
+                                    child: const Padding(
+                                      padding: EdgeInsets.all(18),
+                                      child: Text(
+                                        'Disconnect',
+                                        style: TextStyle(
+                                          color: Color(0xFFC1D8FF),
+                                          fontSize: 26,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              IconButton(
+                                padding: EdgeInsets.zero,
+                                onPressed: () => _remove(index),
+                                icon: const Icon(
+                                  Icons.close,
+                                  color: AGLDemoColors.periwinkleColor,
+                                  size: 48,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),

@@ -89,14 +89,15 @@ class CallState {
 
   bool get hasCall => status != CallStatus.idle && status != CallStatus.ended;
 
+  bool get hasActiveCall => participants.any((c) => c.status == CallStatus.active);
+  bool get hasHeldCall => participants.any((c) => c.status == CallStatus.held);
   bool get hasWaitingCall =>
       participants.any((c) => c.status == CallStatus.incoming) &&
-      participants.any(
-        (c) => c.status == CallStatus.active || c.status == CallStatus.held,
-      );
-  bool get canSwap =>
-      participants.any((c) => c.status == CallStatus.active) &&
-      participants.any((c) => c.status == CallStatus.held);
+      (hasActiveCall || hasHeldCall);
+
+  // PipeWire cannot hold another conversation while one is already held.
+  bool get requiresReleaseToAnswer => hasWaitingCall && hasActiveCall && hasHeldCall;
+  bool get canSwap => hasActiveCall && hasHeldCall && !hasWaitingCall;
   bool get canMerge => canSwap && !participants.any((c) => c.multiparty);
 
   CallState copyWith({

@@ -1,32 +1,116 @@
 import 'package:flutter_ics_homescreen/export.dart';
 import 'package:new_virtual_keyboard/virtual_keyboard.dart';
 
+class AglTextKeyboardController {
+  VoidCallback? _close;
+
+  void close() => _close?.call();
+}
+
 Future<void> showAglTextKeyboard({
   required BuildContext context,
   required TextEditingController controller,
+  required String title,
+  int inputLines = 1,
+  bool showInput = true,
+  Color? barrierColor,
   ValueChanged<String>? onChanged,
   VoidCallback? onSubmit,
   VirtualKeyboardType type = VirtualKeyboardType.Alphanumeric,
   int? maxLength,
+  AglTextKeyboardController? keyboardController,
 }) {
-  final rootContext = homeScaffoldKey.currentContext ?? context;
-
-  return showModalBottomSheet<void>(
-    context: rootContext,
-    elevation: 0,
-    backgroundColor: Colors.transparent,
-    barrierColor: Colors.transparent,
-    builder: (sheetContext) => AglTextKeyboard(
-      controller: controller,
-      onChanged: onChanged,
-      onSubmit: () {
-        onSubmit?.call();
-        Navigator.of(sheetContext).pop();
-      },
-      type: type,
-      maxLength: maxLength,
-    ),
-  );
+  return showDialog<void>(
+    context: context,
+    useSafeArea: false,
+    barrierDismissible: true,
+    barrierColor:
+        barrierColor ?? (showInput ? Colors.black54 : Colors.transparent),
+    builder: (dialogContext) {
+      keyboardController?._close = () {
+        final route = ModalRoute.of(dialogContext);
+        if (dialogContext.mounted && route != null && route.isActive) {
+          Navigator.of(dialogContext).removeRoute(route);
+        }
+      };
+      return Align(
+        alignment: Alignment.bottomCenter,
+        child: Material(
+          color: AGLDemoColors.gradientBackgroundDarkColor,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          clipBehavior: Clip.antiAlias,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                  16, showInput ? 12 : 4, 16, showInput ? 16 : 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showInput) ...[
+                    Row(children: [
+                      IconButton(
+                        tooltip: 'Close keyboard',
+                        icon: const Icon(Icons.close_rounded),
+                        color: AGLDemoColors.periwinkleColor,
+                        iconSize: 32,
+                        constraints: const BoxConstraints.tightFor(
+                            width: 76, height: 76),
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 28)),
+                      ),
+                    ]),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: controller,
+                      readOnly: true,
+                      autofocus: true,
+                      showCursor: true,
+                      keyboardType: TextInputType.none,
+                      enableInteractiveSelection: false,
+                      contextMenuBuilder: (_, __) => const SizedBox.shrink(),
+                      maxLines: inputLines,
+                      minLines: inputLines,
+                      style: const TextStyle(color: Colors.white, fontSize: 28),
+                      decoration: InputDecoration(
+                        hintText: title,
+                        hintStyle: const TextStyle(
+                            color: AGLDemoColors.periwinkleColor),
+                        filled: true,
+                        fillColor: AGLDemoColors.backgroundInsetColor,
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(16)),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  AglTextKeyboard(
+                    controller: controller,
+                    onChanged: onChanged,
+                    onSubmit: () {
+                      onSubmit?.call();
+                      Navigator.of(dialogContext).pop();
+                    },
+                    type: type,
+                    maxLength: maxLength,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  ).whenComplete(() {
+    keyboardController?._close = null;
+  });
 }
 
 /// Can be embedded in an overlay so its lifetime follows the owning request.
@@ -37,13 +121,15 @@ class AglTextKeyboard extends StatefulWidget {
       this.onChanged,
       this.onSubmit,
       this.type = VirtualKeyboardType.Alphanumeric,
-      this.maxLength});
+      this.maxLength,
+      this.expanded = false});
 
   final TextEditingController controller;
   final ValueChanged<String>? onChanged;
   final VoidCallback? onSubmit;
   final VirtualKeyboardType type;
   final int? maxLength;
+  final bool expanded;
   static const double height = 400;
 
   @override
@@ -292,22 +378,31 @@ class _AglTextKeyboardState extends State<AglTextKeyboard> {
           );
 
     return Container(
-      height: numeric ? 480 : AglTextKeyboard.height + 25,
-      margin: numeric ? null : const EdgeInsets.only(top: 24, bottom: 16),
+      height: widget.expanded
+          ? null
+          : numeric
+              ? 480
+              : AglTextKeyboard.height + 25,
+      margin: widget.expanded || numeric
+          ? null
+          : const EdgeInsets.only(top: 24, bottom: 16),
       width: double.infinity,
       padding: numeric
           ? const EdgeInsets.symmetric(vertical: 16)
           : const EdgeInsets.only(left: 16, right: 16, top: 8, bottom: 16),
-      decoration: numeric ? const BoxDecoration(
-        color: AGLDemoColors.resolutionBlueColor,
-        border: Border(
-          top: BorderSide(color: Color(0xFF295EF7)),
-        ),
-      ) : BoxDecoration(
-        color: AGLDemoColors.resolutionBlueColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AGLDemoColors.periwinkleColor.withValues(alpha: .35)),
-      ),
+      decoration: numeric
+          ? const BoxDecoration(
+              color: AGLDemoColors.resolutionBlueColor,
+              border: Border(
+                top: BorderSide(color: Color(0xFF295EF7)),
+              ),
+            )
+          : BoxDecoration(
+              color: AGLDemoColors.resolutionBlueColor,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                  color: AGLDemoColors.periwinkleColor.withValues(alpha: .35)),
+            ),
       child: numeric
           ? Center(
               child: LayoutBuilder(

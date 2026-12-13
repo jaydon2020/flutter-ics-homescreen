@@ -2,39 +2,56 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../models/phone_models.dart';
+import 'phone_data_limits.dart';
 
 List<PhoneContact> parseVCardContacts(String source) => _vCardBlocks(source)
     .map(_contactFromVCard)
     .whereType<PhoneContact>()
     .toList();
 
-List<RecentCall> parseVCardRecents(String source) =>
-    _vCardBlocks(source).map(_recentFromVCard).whereType<RecentCall>().toList();
+List<RecentCall> parseVCardRecents(String source) => _vCardBlocks(source)
+    .take(maxRecentCalls)
+    .map(_recentFromVCard)
+    .whereType<RecentCall>()
+    .toList();
 
-List<String> _vCardBlocks(String source) {
+Iterable<String> _vCardBlocks(String source) {
   final unfolded = _unfoldVCard(source);
   return RegExp(
     r'BEGIN:VCARD[\s\S]*?END:VCARD',
     caseSensitive: false,
-  ).allMatches(unfolded).map((match) => match.group(0)!).toList();
+  ).allMatches(unfolded).map((match) => match.group(0)!);
 }
 
 String _unfoldVCard(String source) {
   final unfolded = <String>[];
-  String? current;
+  StringBuffer? current;
+  var currentQuotedPrintable = false;
+  var currentEndsWithEquals = false;
   for (final line in source.split(RegExp(r'\r?\n'))) {
     if (current == null) {
-      current = line;
+      current = StringBuffer(line);
+      currentQuotedPrintable = _isQuotedPrintableLine(line);
+      currentEndsWithEquals = line.endsWith('=');
     } else if (line.startsWith(' ') || line.startsWith('\t')) {
-      current += line.substring(1);
-    } else if (current.endsWith('=') && _isQuotedPrintableLine(current)) {
-      current = current.substring(0, current.length - 1) + line;
+      final chunk = line.substring(1);
+      current.write(chunk);
+      if (chunk.isNotEmpty) {
+        currentEndsWithEquals = chunk.endsWith('=');
+      }
+    } else if (currentQuotedPrintable && currentEndsWithEquals) {
+      final existing = current.toString();
+      current = StringBuffer(existing.substring(0, existing.length - 1))
+        ..write(line);
+      currentEndsWithEquals = line.endsWith('=');
     } else {
-      unfolded.add(current);
-      current = line;
+      unfolded.add(current.toString());
+      current = StringBuffer(line);
+      currentQuotedPrintable = _isQuotedPrintableLine(line);
+      currentEndsWithEquals = line.endsWith('=');
     }
   }
-  if (current != null) unfolded.add(current);
+  if (current != null) unfolded.add(current.toString());
   return unfolded.join('\n');
 }
 
@@ -56,9 +73,9 @@ PhoneContact? _contactFromVCard(String card) {
       .toSet()
       .toList();
   if (numbers.isEmpty) return null;
-  final name =
-      _first(values, 'FN') ?? _formatStructuredName(_first(values, 'N'));
-  final id = _first(values, 'UID') ?? '${name ?? ''}:${numbers.first}';
+  final name = _firstNonEmpty(values, 'FN') ??
+      _formatStructuredName(_firstNonEmpty(values, 'N'));
+  final id = _firstNonEmpty(values, 'UID') ?? '${name ?? ''}:${numbers.first}';
   return PhoneContact(
     id: id,
     name: (name == null || name.trim().isEmpty) ? numbers.first : name.trim(),
@@ -69,17 +86,27 @@ PhoneContact? _contactFromVCard(String card) {
 
 RecentCall? _recentFromVCard(String card) {
   final values = _vCardValues(card);
-  final number = values
-      .where((entry) => entry.key == 'TEL')
-      .map((entry) => entry.value)
-      .firstOrNull;
+  final number = _firstNonEmpty(values, 'TEL');
   final callLine = card
       .split(RegExp(r'\r?\n'))
-      .where((line) => line.toUpperCase().startsWith('X-IRMC-CALL-DATETIME'))
+      .where((line) {
+        final colon = line.indexOf(':');
+        if (colon <= 0) return false;
+        final key = line
+            .substring(0, colon)
+            .split(';')
+            .first
+            .split('.')
+            .last
+            .toUpperCase();
+        return key == 'X-IRMC-CALL-DATETIME';
+      })
       .firstOrNull;
   if (number == null || callLine == null) return null;
+  final colon = callLine.indexOf(':');
+  if (colon < 0) return null;
   final upper = callLine.toUpperCase();
-  final value = callLine.substring(callLine.indexOf(':') + 1).trim();
+  final value = callLine.substring(colon + 1).trim();
   final type = upper.contains('MISSED')
       ? RecentCallType.missed
       : upper.contains('DIALED') || upper.contains('OUTGOING')
@@ -89,8 +116,8 @@ RecentCall? _recentFromVCard(String card) {
               : RecentCallType.unknown;
   final timestamp =
       _parseBluetoothDate(value) ?? DateTime.fromMillisecondsSinceEpoch(0);
-  final name = _first(values, 'FN') ??
-      _formatStructuredName(_first(values, 'N')) ??
+  final name = _firstNonEmpty(values, 'FN') ??
+      _formatStructuredName(_firstNonEmpty(values, 'N')) ??
       number;
   return RecentCall(
     id: '${normalizePhoneNumber(number)}:${timestamp.millisecondsSinceEpoch}:${type.name}',
@@ -124,9 +151,10 @@ List<_VCardValue> _vCardValues(String card) {
   return result;
 }
 
-String? _first(List<_VCardValue> values, String key) => values
+String? _firstNonEmpty(List<_VCardValue> values, String key) => values
     .where((entry) => entry.key == key)
-    .map((entry) => entry.value)
+    .map((entry) => entry.value.trim())
+    .where((value) => value.isNotEmpty)
     .firstOrNull;
 
 String? _formatStructuredName(String? value) {
@@ -141,10 +169,15 @@ String? _formatStructuredName(String? value) {
 }
 
 Uint8List? _photo(List<_VCardValue> values) {
-  final encoded = _first(values, 'PHOTO');
-  if (encoded == null || encoded.isEmpty || encoded.startsWith('http')) {
+  final raw = _firstNonEmpty(values, 'PHOTO');
+  if (raw == null || raw.startsWith('http')) {
     return null;
   }
+  final encoded = raw
+      .replaceFirst(RegExp(r'^data:[^;]*;base64,', caseSensitive: false), '')
+      .replaceAll(RegExp(r'\s+'), '');
+  if (encoded.isEmpty) return null;
+  if (encoded.length > (maxContactPhotoBytes * 4 ~/ 3) + 4) return null;
   try {
     return base64Decode(encoded);
   } on FormatException {
@@ -173,12 +206,16 @@ String _decodeQuotedPrintable(String value, String? charset) {
         continue;
       }
     }
-    final character = value[index];
-    final codeUnit = character.codeUnitAt(0);
+    final codeUnit = value.codeUnitAt(index);
     if (codeUnit <= 0x7f) {
       bytes.addByte(codeUnit);
+    } else if (codeUnit >= 0xd800 &&
+        codeUnit <= 0xdbff &&
+        index + 1 < value.length) {
+      bytes.add(utf8.encode(value.substring(index, index + 2)));
+      index++;
     } else {
-      bytes.add(utf8.encode(character));
+      bytes.add(utf8.encode(value[index]));
     }
   }
   final decoded = bytes.takeBytes();

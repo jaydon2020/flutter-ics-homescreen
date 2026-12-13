@@ -52,14 +52,14 @@ class CommonTitle extends StatelessWidget {
                     alignment: AlignmentDirectional.centerStart,
                     child: Padding(
                       padding: const EdgeInsets.only(left: 20.0),
-                      child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: onPressed,
-                          child: const Icon(
-                            Icons.arrow_back,
-                            color: Colors.white,
-                            size: 48,
-                          )),
+                      child: IconButton(
+                          tooltip: 'Back',
+                          constraints:
+                              const BoxConstraints(minWidth: 76, minHeight: 76),
+                          onPressed: onPressed,
+                          icon: const Icon(Icons.arrow_back,
+                              color: Colors.white,
+                              size: 40)),
                     ),
                   ),
               ],
@@ -78,25 +78,7 @@ class CommonTitle extends StatelessWidget {
                   Colors.white10
                 ],
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.5),
-                  blurRadius: 6,
-                  spreadRadius: 3,
-                  offset: const Offset(0, 6),
-                ),
-              ],
             )),
-        Container(
-          height: 48,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Colors.black, Colors.black.withValues(alpha: 0.0)],
-            ),
-          ),
-        )
       ],
     );
   }

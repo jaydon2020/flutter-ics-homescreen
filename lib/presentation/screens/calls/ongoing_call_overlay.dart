@@ -1,223 +1,212 @@
 import 'package:flutter_ics_homescreen/export.dart';
-import 'package:flutter_ics_homescreen/presentation/screens/calls/call_avatar.dart';
+import 'package:flutter_ics_homescreen/presentation/common_widget/phone_ui.dart';
 
-/// Compact call controls shown after the user leaves the Calls app.
 class OngoingCallOverlay extends ConsumerWidget {
   const OngoingCallOverlay({super.key});
-
-  String _formatDuration(Duration duration) {
-    String digits(int value) => value.toString().padLeft(2, '0');
-    final time =
-        '${digits(duration.inMinutes.remainder(60))}:'
-        '${digits(duration.inSeconds.remainder(60))}';
-    return duration.inHours == 0 ? time : '${digits(duration.inHours)}:$time';
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final call = ref.watch(callStateProvider);
-    final app = ref.watch(appProvider);
-    final visible =
-        app != AppState.phone &&
+    final visible = ref.watch(appProvider) != AppState.phone &&
         (call.status == CallStatus.dialing ||
             call.status == CallStatus.active ||
             call.status == CallStatus.held);
     if (!visible) return const SizedBox.shrink();
-
     final notifier = ref.read(callStateProvider.notifier);
-    final held = call.status == CallStatus.held;
+    final contacts = ref.watch(phoneDataProvider.select((p) => p.contacts));
+    final participants = call.participants
+        .where((participant) =>
+            participant.status != CallStatus.idle &&
+            participant.status != CallStatus.ended)
+        .toList();
+    final conference = participants.any((participant) =>
+        participant.id == call.activeCallId && participant.multiparty);
+    final conferenceCount =
+        participants.where((participant) => participant.multiparty).length;
+    final bannerParticipants = [
+      for (final participant in participants)
+        if ((conference && participant.multiparty) ||
+            (participant.id != call.activeCallId &&
+                participant.status == CallStatus.held))
+          participant,
+    ];
     final status = call.status == CallStatus.dialing
         ? 'Calling'
-        : held
-        ? 'On hold'
-        : _formatDuration(call.duration);
-    final accent = held ? AGLDemoColors.yellowColor : AGLDemoColors.greenColor;
-
-    return Positioned(
-      top: 8,
-      left: 12,
-      right: 12,
-      child: SafeArea(
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(40),
-          child: Container(
-            key: const ValueKey('ongoing-call-widget'),
-            height: 132,
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                stops: [0, 0.5, 1],
-                colors: [
-                  Colors.black,
-                  AGLDemoColors.gradientBackgroundDarkColor,
-                  Colors.black,
-                ],
-              ),
-              borderRadius: BorderRadius.circular(40),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.5),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    label: 'Return to active call',
-                    child: InkWell(
-                      key: const ValueKey('return-to-call'),
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: () =>
-                          ref.read(appProvider.notifier).update(AppState.phone),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Row(
-                          children: [
-                            CallAvatar(
-                              key: const ValueKey('ongoing-call-icon'),
-                              photo: call.photo,
-                              size: 48,
-                              icon: held
-                                  ? Icons.pause_rounded
-                                  : Icons.call_rounded,
-                              iconSize: 25,
-                              iconColor: accent,
-                              backgroundColor: AGLDemoColors.resolutionBlueColor
-                                  .withValues(alpha: 0.72),
-                            ),
-                            const SizedBox(width: 13),
-                            Expanded(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    call.name.isEmpty ? call.number : call.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Row(
-                                    children: [
-                                      Container(
-                                        width: 7,
-                                        height: 7,
-                                        decoration: BoxDecoration(
-                                          shape: BoxShape.circle,
-                                          color: accent,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 7),
-                                      Text(
-                                        status,
-                                        key: const ValueKey(
-                                          'ongoing-call-status',
-                                        ),
-                                        style: TextStyle(
-                                          color: accent,
-                                          fontSize: 13,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Icon(
-                                        Icons.chevron_right_rounded,
-                                        color: AGLDemoColors.periwinkleColor
-                                            .withValues(alpha: 0.65),
-                                        size: 18,
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _QuickAction(
-                  label: call.isMuted ? 'Unmute' : 'Mute',
-                  icon: call.isMuted
-                      ? Icons.mic_off_rounded
-                      : Icons.mic_rounded,
-                  selected: call.isMuted,
-                  onPressed: call.busy || call.status == CallStatus.dialing
-                      ? null
-                      : notifier.toggleMute,
-                ),
-                const SizedBox(width: 8),
-                _QuickAction(
-                  key: const ValueKey('ongoing-hang-up'),
-                  label: call.canSwap ? 'End & swap' : 'End call',
-                  icon: Icons.call_end_rounded,
-                  color: AGLDemoColors.redProgressStrokeColor,
-                  onPressed: call.busy
-                      ? null
-                      : call.canSwap
+        : call.status == CallStatus.held
+            ? 'On hold'
+            : formatPhoneCallDuration(call.duration);
+    return PhoneFloatingBanner(
+      key: const ValueKey('ongoing-call-widget'),
+      semanticsLabel: conference ? 'Conference call' : 'Ongoing call',
+      info: PhoneCallerInfo(
+          avatarSize: PhoneMetrics.bannerAvatar,
+          key: const ValueKey('return-to-call'),
+          name: conference
+              ? 'Conference call'
+              : call.name.isEmpty
+                  ? call.number
+                  : call.name,
+          number: conference ? '$conferenceCount participants' : call.number,
+          status: status,
+          showStatusDot: call.status != CallStatus.dialing,
+          tone: call.status == CallStatus.dialing
+              ? PhoneTone.accent
+              : call.status == CallStatus.held
+                  ? PhoneTone.warning
+                  : PhoneTone.positive,
+          photo: conference ? null : call.photo,
+          icon: conference
+              ? Icons.groups_rounded
+              : call.status == CallStatus.held
+                  ? Icons.pause_rounded
+                  : Icons.call_rounded,
+          hint: call.status == CallStatus.held
+              ? (conference
+                  ? 'Return to held conference'
+                  : 'Return to held call')
+              : (conference
+                  ? 'Return to conference call'
+                  : 'Return to active call'),
+          tapLabel: 'Return to active call',
+          onTap: () => ref.read(appProvider.notifier).update(AppState.phone)),
+      actions: SizedBox(
+        height: PhoneMetrics.bannerActionHeight,
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Expanded(
+            child: PhoneBannerActionButton(
+              key: const ValueKey('ongoing-hang-up'),
+              label: call.canSwap ? 'End & swap' : 'End call',
+              icon: Icons.call_end_rounded,
+              tone: PhoneTone.negative,
+              onPressed: call.busy
+                  ? null
+                  : call.canSwap
                       ? notifier.releaseAndSwap
                       : notifier.endCall,
-                ),
-              ],
             ),
           ),
-        ),
+          const SizedBox(width: PhoneSpace.lg),
+          Expanded(
+            child: PhoneBannerActionButton(
+              label: call.isMuted ? 'Unmute' : 'Mute',
+              icon: call.isMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
+              tone: PhoneTone.warning,
+              filled: false,
+              selected: call.isMuted,
+              toggled: call.isMuted,
+              onPressed: call.busy || call.status == CallStatus.dialing
+                  ? null
+                  : notifier.toggleMute,
+            ),
+          ),
+        ]),
       ),
+      extra: bannerParticipants.isEmpty
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < bannerParticipants.length; i++) ...[
+                  if (i > 0) const SizedBox(height: PhoneSpace.sm),
+                  _ParticipantBannerRow(
+                    participant: bannerParticipants[i],
+                    photo: matchPhoneContact(
+                      contacts,
+                      number: bannerParticipants[i].number,
+                      name: bannerParticipants[i].name,
+                    )?.photo,
+                    onTap: () =>
+                        ref.read(appProvider.notifier).update(AppState.phone),
+                  ),
+                ],
+              ],
+            ),
     );
   }
 }
 
-class _QuickAction extends StatelessWidget {
-  const _QuickAction({
-    required this.label,
-    required this.icon,
-    required this.onPressed,
-    this.color,
-    this.selected = false,
-    super.key,
+class _ParticipantBannerRow extends StatelessWidget {
+  const _ParticipantBannerRow({
+    required this.participant,
+    required this.onTap,
+    this.photo,
   });
 
-  final String label;
-  final IconData icon;
-  final VoidCallback? onPressed;
-  final Color? color;
-  final bool selected;
+  final CallParticipant participant;
+  final Uint8List? photo;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final foreground =
-        color ??
-        (selected ? AGLDemoColors.yellowColor : AGLDemoColors.periwinkleColor);
-    return Tooltip(
-      message: label,
-      child: SizedBox.square(
-        dimension: color == null ? 48 : 64,
-        child: IconButton(
-          onPressed: onPressed,
-          color: foreground,
-          disabledColor: foreground.withValues(alpha: 0.3),
-          style: IconButton.styleFrom(
-            backgroundColor:
-                color?.withValues(alpha: 0.12) ??
-                foreground.withValues(alpha: selected ? 0.18 : 0.08),
-            shape: const CircleBorder(),
+    final colors = PhoneTheme.colors(context);
+    final held = participant.status == CallStatus.held;
+    final accent = colors.tone(held ? PhoneTone.warning : PhoneTone.muted);
+    final name = participant.name.isNotEmpty
+        ? participant.name
+        : participant.number.isNotEmpty
+            ? participant.number
+            : 'Unknown caller';
+    final statusLabel = held
+        ? (participant.multiparty ? 'Conference on hold' : 'On hold')
+        : 'In conference';
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+              horizontal: PhoneSpace.md, vertical: PhoneSpace.sm),
+          decoration: BoxDecoration(
+            color: held ? accent.withValues(alpha: 0.14) : colors.scheme.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: held
+                  ? accent.withValues(alpha: 0.55)
+                  : colors.scheme.primary.withValues(alpha: 0.35),
+            ),
           ),
-          icon: Icon(icon, size: color == null ? 24 : 30, color: foreground),
+          child: Row(
+            children: [
+              CallAvatar(
+                photo: photo,
+                size: 36,
+                initials:
+                    name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase(),
+              ),
+              const SizedBox(width: PhoneSpace.md),
+              Expanded(
+                child: RichText(
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  text: TextSpan(
+                    style: PhoneTheme.text(context, PhoneTextRole.subtitle),
+                    children: [
+                      TextSpan(
+                        text: '$name  •  ',
+                        style: TextStyle(color: colors.scheme.onSurface),
+                      ),
+                      TextSpan(
+                        text: statusLabel,
+                        style: TextStyle(
+                          color: held ? accent : colors.scheme.onSurfaceVariant,
+                          fontWeight:
+                              held ? FontWeight.w600 : FontWeight.normal,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: PhoneSpace.sm),
+              Icon(
+                held ? Icons.pause_rounded : Icons.groups_rounded,
+                size: 22,
+                color: held ? accent : colors.scheme.onSurfaceVariant,
+              ),
+            ],
+          ),
         ),
       ),
     );

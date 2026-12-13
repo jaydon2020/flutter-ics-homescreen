@@ -18,4 +18,6 @@ class AGLDemoColors {
   static const backgroundInsetColor = Color(0XFF0C1039);
   static const gradientBackgroundDarkColor = Color(0XFF0D113F);
   static const redProgressStrokeColor = Color(0XFFFF3D00);
+  static const callPositiveColor = Color(0XFF166534);
+  static const callNegativeColor = Color(0XFF991B1B);
 }
