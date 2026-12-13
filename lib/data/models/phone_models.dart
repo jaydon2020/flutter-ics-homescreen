@@ -99,6 +99,60 @@ String normalizePhoneNumber(String value) {
   return plus && digits.isNotEmpty ? '+$digits' : digits;
 }
 
+String _stripLeadingZeros(String digits) {
+  var start = 0;
+  while (start < digits.length && digits.codeUnitAt(start) == 0x30) {
+    start++;
+  }
+  return digits.substring(start);
+}
+
+/// Returns whether two phone numbers refer to the same line, tolerating
+/// missing `+`, country codes, or leading trunk `0`s for numbers >= 7 digits.
+bool phoneNumbersMatch(String a, String b) {
+  final na = normalizePhoneNumber(a).replaceFirst('+', '');
+  final nb = normalizePhoneNumber(b).replaceFirst('+', '');
+  if (na.isEmpty || nb.isEmpty) return false;
+  if (na == nb) return true;
+  final sa = _stripLeadingZeros(na);
+  final sb = _stripLeadingZeros(nb);
+  if (sa.isEmpty || sb.isEmpty) return false;
+  if (sa == sb) return true;
+  final shorter = sa.length <= sb.length ? sa : sb;
+  final longer = sa.length <= sb.length ? sb : sa;
+  return shorter.length >= 7 && longer.endsWith(shorter);
+}
+
+/// Finds a matching [PhoneContact] by exact normalized number, then flexible
+/// suffix/prefix number matching, and finally unique case-insensitive name.
+PhoneContact? matchPhoneContact(
+  List<PhoneContact> contacts, {
+  String number = '',
+  String name = '',
+}) {
+  final normalized = normalizePhoneNumber(number);
+  if (normalized.isNotEmpty) {
+    for (final contact in contacts) {
+      if (contact.numbers.any((c) => normalizePhoneNumber(c) == normalized)) {
+        return contact;
+      }
+    }
+    for (final contact in contacts) {
+      if (contact.numbers.any((c) => phoneNumbersMatch(c, number))) {
+        return contact;
+      }
+    }
+  }
+  final trimmedName = name.trim().toLowerCase();
+  if (trimmedName.isNotEmpty) {
+    final matches = contacts
+        .where((contact) => contact.name.trim().toLowerCase() == trimmedName)
+        .toList(growable: false);
+    if (matches.length == 1) return matches.first;
+  }
+  return null;
+}
+
 bool phoneContactMatchesQuery(PhoneContact contact, String query) {
   final text = query.trim().toLowerCase();
   if (text.isEmpty) return true;

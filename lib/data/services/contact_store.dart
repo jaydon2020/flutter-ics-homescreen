@@ -1,8 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter_ics_homescreen/data/models/phone_models.dart';
 import 'package:flutter_ics_homescreen/data/services/phone_parsers.dart';
+import 'phone_data_limits.dart';
+import 'phone_cache.dart';
+
+Future<dynamic> _decodeJson(String source) =>
+    Isolate.run(() => jsonDecode(source));
 
 void validatePhonebook(String source) {
   if (source.trim().isEmpty) return;
@@ -11,6 +17,10 @@ void validatePhonebook(String source) {
     throw const FormatException('Received an incomplete phonebook');
   }
 }
+
+List<PhoneContact> parseAndSortContacts(String source) =>
+    parseVCardContacts(source)
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 
 class CachedPhonebook {
   CachedPhonebook({
@@ -25,138 +35,120 @@ class CachedPhonebook {
   final String? revision;
   final String? listing;
 
-  List<PhoneContact> get contacts => parseVCardContacts(source)
-    ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  List<PhoneContact> get contacts => parseAndSortContacts(source);
 }
 
 class ContactStore {
-  ContactStore(this.file);
+  ContactStore(this.directory, {void Function(String)? onError}) {
+    _writes = _removeInterruptedWrites().catchError((Object _) {
+      onError?.call('Could not remove interrupted contact cache writes.');
+    });
+  }
 
-  final File file;
+  final Directory directory;
   Future<void> _writes = Future.value();
 
   static ContactStore? forCurrentUser() {
-    final home = Platform.environment['HOME'];
-    final dataHome = Platform.environment['XDG_DATA_HOME'];
-    final root = dataHome != null && dataHome.isNotEmpty
-        ? dataHome
-        : home != null && home.isNotEmpty
-            ? '$home/.local/share'
-            : null;
-    if (root == null) return null;
-    return ContactStore(File('$root/flutter-ics-homescreen/contacts.json'));
+    final root = phoneDataDirectory();
+    return root == null
+        ? null
+        : ContactStore(Directory('${root.path}/contacts'));
   }
 
-  static String _key(String address) =>
-      address.toLowerCase().replaceAll(RegExp(r'[^0-9a-f]'), '');
+  static String _key(String address) {
+    final key = address.toLowerCase().replaceAll(RegExp(r'[^0-9a-f]'), '');
+    if (key.isEmpty) throw ArgumentError('Missing Bluetooth address');
+    return key;
+  }
 
-  Future<Map<String, dynamic>> _read() async {
-    if (!await file.exists()) return {};
-    try {
-      final data =
-          jsonDecode(await file.readAsString()) as Map<String, dynamic>;
-      // Preserve the single-phone cache written by earlier releases.
-      if (data['address'] is String && data['vcard'] is String) {
-        final key = _key(data['address'] as String);
-        return {
-          'phones': {key: data},
-        };
+  File _file(String address) => File('${directory.path}/${_key(address)}.json');
+
+  Future<void> _removeInterruptedWrites() async {
+    if (!await directory.exists()) return;
+    await for (final entry in directory.list(followLinks: false)) {
+      if (entry is File &&
+          entry.path.endsWith('.json.tmp') &&
+          await entry.exists()) {
+        await entry.delete();
       }
-      return data;
-    } on FormatException {
-      return {};
-    } on TypeError {
-      return {};
     }
   }
 
-  Future<CachedPhonebook?> load(String address) async {
-    await _writes;
-    final data = await _read();
-    final key = _key(address);
-    final phones = data['phones'];
-    if (phones is! Map) return null;
-    final entry = phones[key];
-    if (entry is! Map ||
-        entry['address'] is! String ||
-        entry['vcard'] is! String) {
-      return null;
+  CachedPhonebook _decode(Object? value) {
+    if (value is! Map ||
+        value['address'] is! String ||
+        value['vcard'] is! String ||
+        (value['revision'] != null && value['revision'] is! String) ||
+        (value['listing'] != null && value['listing'] is! String)) {
+      throw const FormatException('Invalid contact cache entry');
     }
-    if (_key(entry['address'] as String) != key) return null;
-    validatePhonebook(entry['vcard'] as String);
+    final address = value['address'] as String;
+    _key(address);
+    final source = value['vcard'] as String;
+    if (utf8.encode(source).length > maxPhonebookBytes) {
+      throw const FormatException(
+          'Cached phonebook exceeds the supported size limit');
+    }
+    validatePhonebook(source);
     return CachedPhonebook(
-      address: entry['address'] as String,
-      source: entry['vcard'] as String,
-      revision: entry['revision'] as String?,
-      listing: entry['listing'] as String?,
-    );
+        address: address,
+        source: source,
+        revision: value['revision'] as String?,
+        listing: value['listing'] as String?);
   }
 
-  Future<void> save(
-    String address,
-    String source, {
-    String? revision,
-    String? listing,
-  }) {
-    // A phone switch can finish a previous disk write while the next one starts.
-    final write = _writes.then((_) async {
-      validatePhonebook(source);
-      final data = await _read();
-      final phones = data['phones'] is Map
-          ? Map<String, dynamic>.from(data['phones'] as Map)
-          : <String, dynamic>{};
-      final key = _key(address);
-      phones[key] = {
-        'address': address,
-        'vcard': source,
-        'revision': revision,
-        'listing': listing,
+  Map<String, Object?> _encode(CachedPhonebook phonebook) => {
+        'version': 1,
+        'address': phonebook.address,
+        'vcard': phonebook.source,
+        'revision': phonebook.revision,
+        'listing': phonebook.listing,
       };
-      await file.parent.create(recursive: true);
-      await _chmod('700', file.parent.path);
-      final temporary = File('${file.path}.tmp');
-      await temporary.create();
-      await _chmod('600', temporary.path);
-      await temporary.writeAsString(
-        jsonEncode({'version': 2, 'phones': phones}),
-        flush: true,
-      );
-      await temporary.rename(file.path);
-    });
-    _writes = write.then((_) {}, onError: (Object _, StackTrace __) {});
-    return write;
-  }
 
-  Future<void> remove(String address) {
-    final write = _writes.then((_) async {
-      final data = await _read();
-      final phones = data['phones'] is Map
-          ? Map<String, dynamic>.from(data['phones'] as Map)
-          : <String, dynamic>{};
-      if (phones.remove(_key(address)) == null) return;
-      if (phones.isEmpty) {
-        if (await file.exists()) await file.delete();
-        return;
-      }
-      await file.parent.create(recursive: true);
-      await _chmod('700', file.parent.path);
-      final temporary = File('${file.path}.tmp');
-      await temporary.create();
-      await _chmod('600', temporary.path);
-      await temporary.writeAsString(
-        jsonEncode({'version': 2, 'phones': phones}),
-        flush: true,
-      );
-      await temporary.rename(file.path);
-    });
-    _writes = write.then((_) {}, onError: (Object _, StackTrace __) {});
-    return write;
-  }
-
-  Future<void> _chmod(String mode, String path) async {
-    final result = await Process.run('chmod', [mode, path]);
-    if (result.exitCode != 0) {
-      throw FileSystemException('Cannot protect contact cache', path);
+  Future<CachedPhonebook?> _readPhone(String address) async {
+    final source = await readPhoneCache(_file(address), maxContactCacheBytes);
+    if (source == null) return null;
+    final data = await _decodeJson(source);
+    if (data is! Map || data['version'] != 1) {
+      throw const FormatException('Unsupported contact cache format');
     }
+    final phonebook = _decode(data);
+    if (_key(phonebook.address) != _key(address)) {
+      throw const FormatException('Contact cache does not match the phone');
+    }
+    return phonebook;
   }
+
+  Future<void> _writePhone(CachedPhonebook phonebook) async {
+    final source = jsonEncode(_encode(phonebook));
+    if (utf8.encode(source).length > maxContactCacheBytes) {
+      throw const FormatException(
+          'Contact cache exceeds the supported size limit');
+    }
+    await writePhoneCache(_file(phonebook.address), source);
+  }
+
+  Future<T> _queue<T>(Future<T> Function() operation) {
+    final task = _writes.then((_) => operation());
+    _writes = task.then((_) {}, onError: (Object _, StackTrace __) {});
+    return task;
+  }
+
+  Future<CachedPhonebook?> load(String address) =>
+      _queue(() => _readPhone(address));
+
+  Future<void> save(String address, String source,
+          {String? revision, String? listing}) =>
+      _queue(() => _writePhone(_decode({
+            'address': address,
+            'vcard': source,
+            'revision': revision,
+            'listing': listing
+          })));
+
+  Future<void> remove(String address) => _queue(() async {
+        final file = _file(address);
+        await removeInterruptedPhoneCache(file);
+        if (await file.exists()) await file.delete();
+      });
 }

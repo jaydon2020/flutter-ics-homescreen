@@ -31,11 +31,8 @@ class _BluetoothScanContentState extends ConsumerState<BluetoothScanContent> {
 
   @override
   void dispose() {
-    // exitScanMode stops discovery regardless of how the page is left
-    // (back gesture, button, or programmatic navigation).
-    // NOTE: ref.read() is NOT safe inside dispose() in Riverpod because the
-    // ref is already detached — use the cached notifier instead.
-    unawaited(_notifier.exitScanMode());
+    // Scan mode exit is driven by BluetoothNotifier listening to appProvider
+    // so provider state is never mutated synchronously inside State.dispose().
     super.dispose();
   }
 
@@ -145,7 +142,8 @@ class _BluetoothScanContentState extends ConsumerState<BluetoothScanContent> {
                   ],
                 ),
         ),
-        if (state.scanTimedOut)
+        if (state.scanTimedOut ||
+            (!state.scanning && state.busyAddress == null))
           Padding(
             padding: const EdgeInsets.only(bottom: 150),
             child: GenericButton(
@@ -155,7 +153,12 @@ class _BluetoothScanContentState extends ConsumerState<BluetoothScanContent> {
               onTap: () => _notifier.enterScanMode(),
             ),
           ),
-        SizedBox(height: state.scanTimedOut ? 100 : 250),
+        SizedBox(
+          height: state.scanTimedOut ||
+                  (!state.scanning && state.busyAddress == null)
+              ? 100
+              : 250,
+        ),
       ],
     );
   }

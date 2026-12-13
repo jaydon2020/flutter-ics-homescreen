@@ -60,8 +60,8 @@ class BluetoothDialog extends StatelessWidget {
     required this.title,
     required this.body,
     required this.cancelLabel,
-    required this.confirmLabel,
-    required this.onConfirm,
+    this.confirmLabel,
+    this.onConfirm,
     this.onCancel,
   });
 
@@ -70,10 +70,10 @@ class BluetoothDialog extends StatelessWidget {
 
   /// `null` renders a single confirmation action.
   final String? cancelLabel;
-  final String confirmLabel;
+  final String? confirmLabel;
 
   final VoidCallback? onCancel;
-  final VoidCallback onConfirm;
+  final VoidCallback? onConfirm;
 
   @override
   Widget build(BuildContext context) {
@@ -194,9 +194,9 @@ class _DialogActions extends StatelessWidget {
   });
 
   final String? cancelLabel;
-  final String confirmLabel;
+  final String? confirmLabel;
   final VoidCallback? onCancel;
-  final VoidCallback onConfirm;
+  final VoidCallback? onConfirm;
 
   @override
   Widget build(BuildContext context) {
@@ -219,14 +219,15 @@ class _DialogActions extends StatelessWidget {
                 onTap: onCancel,
               ),
             ),
-            const SizedBox(width: 20),
+            if (confirmLabel != null) const SizedBox(width: 20),
           ],
-          Expanded(
-            child: _TimeStyleButton(
-              label: confirmLabel,
-              onTap: onConfirm,
+          if (confirmLabel != null)
+            Expanded(
+              child: _TimeStyleButton(
+                label: confirmLabel!,
+                onTap: onConfirm,
+              ),
             ),
-          ),
         ],
       ),
     );

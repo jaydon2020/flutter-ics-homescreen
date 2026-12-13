@@ -28,7 +28,7 @@ const Size kDesignSize = Size(1080, 1920);
 /// dozen widgets here size themselves from it (`MediaQuery.sizeOf(context)
 /// .height * 0.15` and friends) and would otherwise scale twice — once from the
 /// real size they read, once from the canvas transform.
-class DesignScale extends StatelessWidget {
+class DesignScale extends ConsumerWidget {
   const DesignScale({
     super.key,
     required this.child,
@@ -45,7 +45,13 @@ class DesignScale extends StatelessWidget {
   final Color letterboxColor;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final page = ref.watch(appProvider);
+    final hasCall = ref.watch(callStateProvider.select((call) => call.hasCall));
+    // Phone surfaces reflow in logical pixels; scaling would shrink touch targets.
+    if (page == AppState.phone || page == AppState.messages || hasCall) {
+      return child;
+    }
     final media = MediaQuery.of(context);
     final size = media.size;
 

@@ -2,6 +2,32 @@ import 'dart:async';
 
 import 'package:pipewire_telephony_native/pipewire_telephony_native.dart';
 
+const int maxDialNumberLength = 64;
+const int maxDtmfTonesLength = 32;
+
+String sanitizeDialNumber(String number) {
+  final cleaned = number
+      .replaceAll(RegExp(r'[\s\-().]'), '')
+      .replaceAll(RegExp(r'[pP]'), ',')
+      .toUpperCase();
+  if (cleaned.isEmpty ||
+      cleaned.length > maxDialNumberLength ||
+      !RegExp(r'^[0-9+*#,A-D]+$').hasMatch(cleaned)) {
+    throw const FormatException('Invalid dial number');
+  }
+  return cleaned;
+}
+
+String sanitizeDtmfTones(String tones) {
+  final cleaned = tones.trim().toUpperCase();
+  if (cleaned.isEmpty ||
+      cleaned.length > maxDtmfTonesLength ||
+      !RegExp(r'^[0-9*#A-D]+$').hasMatch(cleaned)) {
+    throw const FormatException('Invalid DTMF tones');
+  }
+  return cleaned;
+}
+
 class TelephonyCallInfo {
   const TelephonyCallInfo({
     required this.id,
@@ -73,8 +99,10 @@ class NativeTelephonyBackend implements TelephonyBackend {
 
   final PipeWireTelephonyClient _client;
   final String address;
-  final _controller = StreamController<TelephonySnapshot>.broadcast(sync: true);
+  final _controller = StreamController<TelephonySnapshot>.broadcast();
   final _subscriptions = <StreamSubscription<Object?>>[];
+  PipeWireTelephonyTransport? _transport;
+  StreamSubscription<Object?>? _transportSub;
   TelephonySnapshot _current = const TelephonySnapshot(
     clientState: PipeWireTelephonyClientState.idle,
   );
@@ -86,8 +114,41 @@ class NativeTelephonyBackend implements TelephonyBackend {
   @override
   TelephonySnapshot get current => _current;
 
+  Future<void> _cancelSubscriptions() async {
+    final transportSub = _transportSub;
+    _transportSub = null;
+    _transport = null;
+    await transportSub?.cancel();
+    for (final subscription in _subscriptions) {
+      await subscription.cancel();
+    }
+    _subscriptions.clear();
+  }
+
+  void _syncTransportSubscription(PipeWireTelephonyTransport? transport) {
+    if (identical(_transport, transport)) return;
+    final previous = _transportSub;
+    _transportSub = null;
+    _transport = transport;
+    if (previous != null) unawaited(previous.cancel());
+    if (transport != null && !_closed) {
+      _transportSub = transport.propertiesChanged.listen(
+        (_) => _emit(),
+        onDone: () {
+          if (identical(_transport, transport)) {
+            _transport = null;
+            _transportSub = null;
+            _emit();
+          }
+        },
+      );
+    }
+  }
+
   @override
   Future<void> connect() async {
+    if (_closed) throw StateError('Telephony backend is closed');
+    await _cancelSubscriptions();
     _subscriptions.add(_client.stateChanged.listen((_) => _emit()));
     _subscriptions.add(_client.gatewayAdded.listen((_) => _emit()));
     _subscriptions.add(_client.gatewayRemoved.listen((_) => _emit()));
@@ -99,6 +160,7 @@ class NativeTelephonyBackend implements TelephonyBackend {
       await _client.connect();
       _emit();
     } catch (error) {
+      await _cancelSubscriptions();
       _emit(error);
       rethrow;
     }
@@ -114,6 +176,7 @@ class NativeTelephonyBackend implements TelephonyBackend {
         )
         .firstOrNull;
     final transport = gateway?.transport;
+    _syncTransportSubscription(transport);
     _current = TelephonySnapshot(
       clientState: _client.state,
       gatewayAddress: gateway?.address,
@@ -146,7 +209,7 @@ class NativeTelephonyBackend implements TelephonyBackend {
           (gateway.address ?? '').replaceAll(':', '').toLowerCase() ==
           normalized,
       orElse: () =>
-          throw StateError('No telephony gateway is available for $address'),
+          throw StateError('No telephony gateway is available for this phone'),
     );
   }
 
@@ -160,7 +223,7 @@ class NativeTelephonyBackend implements TelephonyBackend {
 
   @override
   Future<void> dial(String address, String number) =>
-      _gateway(address).dial(number);
+      _gateway(address).dial(sanitizeDialNumber(number));
 
   @override
   Future<void> answer(String callId) => _call(callId).answer();
@@ -173,7 +236,7 @@ class NativeTelephonyBackend implements TelephonyBackend {
 
   @override
   Future<void> sendTones(String address, String tones) =>
-      _gateway(address).sendTones(tones);
+      _gateway(address).sendTones(sanitizeDtmfTones(tones));
 
   @override
   Future<void> swapCalls(String address) => _gateway(address).swapCalls();
@@ -220,11 +283,11 @@ class NativeTelephonyBackend implements TelephonyBackend {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
-    for (final subscription in _subscriptions) {
-      await subscription.cancel();
+    try {
+      await _cancelSubscriptions();
+      await _client.close();
+    } finally {
+      await _controller.close();
     }
-    _subscriptions.clear();
-    await _client.close();
-    await _controller.close();
   }
 }

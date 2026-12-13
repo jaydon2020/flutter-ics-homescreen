@@ -15,8 +15,8 @@ String? pairingInputError(AgentRequestType type, String input) {
       return 'Enter a numeric PIN of 1–16 digits.';
     }
   } else if (type == AgentRequestType.requestPasskey) {
-    if (!RegExp(r'^[0-9]{1,6}$').hasMatch(input)) {
-      return 'Enter the passkey shown on your device (up to 6 digits).';
+    if (!RegExp(r'^[0-9]{6}$').hasMatch(input)) {
+      return 'Enter the six-digit passkey shown on your device.';
     }
   }
   return null;
@@ -55,6 +55,16 @@ bool bluetoothDeviceIsSupported(BlueZDevice device) =>
     bluetoothDeviceSupportsMediaProfile(device) ||
     (device.deviceClass & bluetoothSmartphoneClassMask) ==
         bluetoothSmartphoneClass;
+
+bool bluetoothDeviceCanConnect(BlueZDevice device) =>
+    device.uuids.any((uuid) => const [
+          bluetoothA2dpSourceUuid,
+          bluetoothAvrcpUuid,
+          bluetoothHfpAudioGatewayUuid,
+        ].contains(uuid.value.toLowerCase())) ||
+    (device.uuids.isEmpty &&
+        (device.deviceClass & bluetoothSmartphoneClassMask) ==
+            bluetoothSmartphoneClass);
 
 Future<void> connectBlueZProfile(BlueZDevice device, String uuid) async {
   try {
@@ -217,9 +227,24 @@ String bluetoothDeviceName(BlueZDevice device) {
 class BluetoothNotifier extends Notifier<BluetoothState> {
   @override
   BluetoothState build() {
+    _disposed = false;
+    _initialization = null;
+    _agentRegistered = false;
+    _scanModeActive = false;
+    _startingDiscovery = false;
+    _activeOperationId = 0;
+    _devices.clear();
+    _connectedAddresses.clear();
+    _intentionalDisconnects.clear();
+    _acceptedIncomingPairings.clear();
     _client = ref.watch(blueZClientFactoryProvider)();
     ref.onDispose(_disposeResources);
     ref.listen<AppState>(appProvider, (previous, next) {
+      if (previous == AppState.bluetoothScan &&
+          next != AppState.bluetoothScan &&
+          _scanModeActive) {
+        unawaited(exitScanMode());
+      }
       if (next == AppState.bluetooth || next == AppState.bluetoothScan) {
         _publishDevices();
       }
@@ -227,10 +252,11 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
     return const BluetoothState();
   }
 
-  late final BlueZClient _client;
+  late BlueZClient _client;
   final Map<String, BlueZDevice> _devices = {};
   final Set<String> _connectedAddresses = {};
   final Set<String> _intentionalDisconnects = {};
+  final Set<String> _acceptedIncomingPairings = {};
 
   Future<void>? _initialization;
   StreamSubscription<BlueZDevice>? _deviceAddedSub;
@@ -240,6 +266,9 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
   StreamSubscription<BlueZAgentRequest>? _agentRequestSub;
   Timer? _scanTimer;
   bool _agentRegistered = false;
+  bool _scanModeActive = false;
+  bool _startingDiscovery = false;
+  int _activeOperationId = 0;
   bool _disposed = false;
 
   BlueZAdapter? get _adapter =>
@@ -289,28 +318,49 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
       });
       _deviceRemovedSub = _client.deviceRemoved.listen((device) {
         _devices.remove(device.address);
+        _acceptedIncomingPairings.remove(device.address);
         final wasConnected = _connectedAddresses.remove(device.address);
+        if (state.pairingRequest?.devicePath == device.objectPath) {
+          _dismissPairingRequest(reject: false);
+        }
         _publishDevices();
         if (wasConnected && state.busyAddress == null) {
-          unawaited(_updateDeviceBlocks(null));
+          final remaining =
+              _devices.values.where((d) => d.connected).firstOrNull;
+          unawaited(_updateDeviceBlocks(remaining));
         }
       });
       _deviceChangedSub = _client.deviceChanged.listen((device) {
         _devices[device.address] = device;
+        if (device.paired &&
+            state.pairingRequest?.devicePath == device.objectPath &&
+            !(state.pairingRequest?.needsResponse ?? true)) {
+          _dismissPairingRequest(reject: false);
+        }
+        if (device.paired &&
+            _acceptedIncomingPairings.remove(device.address)) {
+          unawaited(_finalizeIncomingPairing(device));
+        }
         _trackConnectionChange(device);
         _publishDevices();
       });
       _adapterChangedSub = _client.adapterChanged.listen((adapter) {
+        if (_adapter != null && adapter.objectPath != _adapter!.objectPath) {
+          return;
+        }
         if (!adapter.powered) {
+          _scanModeActive = false;
+          _startingDiscovery = false;
           _scanTimer?.cancel();
           _scanTimer = null;
+          _dismissPairingRequest(reject: true);
         }
         _updateState(
           (state) => state.copyWith(
             powered: adapter.powered,
-            scanning: adapter.powered && adapter.discovering && state.scanning,
-            clearBusyAddress: !adapter.powered,
-            clearPairingRequest: !adapter.powered,
+            scanning: adapter.powered &&
+                _scanModeActive &&
+                (adapter.discovering || _startingDiscovery),
           ),
         );
       });
@@ -329,6 +379,7 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
       _publishDevices();
       unawaited(_enforceInitialConnectionPolicy());
     } catch (e) {
+      _initialization = null;
       _reportError('Bluetooth is unavailable: $e');
       _updateState((state) => state.copyWith(nativeAvailable: false));
     }
@@ -373,13 +424,22 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
         );
       case AgentRequestType.cancel:
       case AgentRequestType.release:
+        final pendingPath = state.pairingRequest?.devicePath;
+        final target =
+            device ?? (pendingPath != null ? _deviceForPath(pendingPath) : null);
         debugPrint(
-          'Bluetooth: Agent request cancelled by BlueZ (type: ${request.requestType}) for ${device?.address}',
+          'Bluetooth: Agent request cancelled by BlueZ (type: ${request.requestType}) for ${target?.address}',
         );
-        _updateState((state) => state.copyWith(clearPairingRequest: true));
-        unawaited(_cleanupFailedPairing(device, isAgentCancel: true));
-        // Restart discovery so the scan page doesn't get stuck.
-        unawaited(_startDiscovery());
+        if (request.requestType == AgentRequestType.release) {
+          _agentRegistered = false;
+        }
+        if (target != null) _acceptedIncomingPairings.remove(target.address);
+        _dismissPairingRequest(reject: false);
+        unawaited(_cleanupFailedPairing(target, isAgentCancel: true));
+        // Restart discovery only if still actively scanning and not timed out.
+        if (_isOnScanPage && _scanModeActive && !state.scanTimedOut) {
+          unawaited(_startDiscovery());
+        }
         return;
       default:
         if (!state.scanning && !isBusyDevice) {
@@ -388,10 +448,51 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
           );
           _client.agentRespond(request.requestId, accepted: false);
           unawaited(_cleanupFailedPairing(device, cancelPairing: false));
-          _updateState((state) => state.copyWith(clearPairingRequest: true));
+          return;
+        }
+        if (state.pairingRequest != null &&
+            state.pairingRequest!.requestId != request.requestId) {
+          debugPrint(
+            'Bluetooth: Rejecting concurrent pairing request for ${device?.address}',
+          );
+          _client.agentRespond(request.requestId, accepted: false);
           return;
         }
         _updateState((state) => state.copyWith(pairingRequest: request));
+    }
+  }
+
+  void _dismissPairingRequest({bool reject = true, int? requestId}) {
+    final current = state.pairingRequest;
+    if (current == null) return;
+    if (requestId != null && current.requestId != requestId) return;
+    if (reject && current.needsResponse) {
+      _client.agentRespond(current.requestId, accepted: false);
+    }
+    _updateState((state) => state.copyWith(clearPairingRequest: true));
+  }
+
+  Future<void> _finalizeIncomingPairing(BlueZDevice device) async {
+    if (_disposed) return;
+    try {
+      if (!device.trusted) await device.setTrust(true);
+      if (_disposed) return;
+      final others = _devices.values
+          .where((d) => d.connected && d.address != device.address)
+          .toList();
+      for (final other in others) {
+        await _disconnectDevice(other);
+        if (_disposed) return;
+      }
+      await _ensureHandsFreeProfile(device);
+      if (_disposed) return;
+      await _applyDeviceBlocks(device);
+      if (_disposed) return;
+      _publishDevices();
+    } catch (e) {
+      _reportError(
+        'Unable to finalize incoming pairing for ${bluetoothDeviceName(device)}: $e',
+      );
     }
   }
 
@@ -432,7 +533,8 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
         wasConnected &&
         state.busyAddress == null &&
         !wasIntentional) {
-      unawaited(_updateDeviceBlocks(null));
+      final remaining = _devices.values.where((d) => d.connected).firstOrNull;
+      unawaited(_updateDeviceBlocks(remaining));
     }
   }
 
@@ -444,12 +546,25 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
         return;
       }
 
-      final active = connected.first;
-      for (final device in connected.skip(1)) {
-        await _disconnectDevice(device);
+      final supported = connected
+          .where(
+            (d) => d.paired && d.trusted && bluetoothDeviceIsSupported(d),
+          )
+          .toList();
+      final active = supported.firstOrNull;
+      for (final device in connected) {
+        if (active == null || device.address != active.address) {
+          await _disconnectDevice(device);
+          if (_disposed) return;
+        }
       }
-      await _ensureHandsFreeProfile(active);
-      await _applyDeviceBlocks(active);
+      if (active == null) {
+        await _unblockAllDevices();
+      } else {
+        await _ensureHandsFreeProfile(active);
+        if (_disposed) return;
+        await _applyDeviceBlocks(active);
+      }
       _publishDevices();
     } catch (e) {
       _reportError('Unable to enforce the connection policy: $e');
@@ -482,15 +597,21 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
     }
     _updateState((state) => state.copyWith(changingPower: true));
     try {
-      if (!powered) await _stopDiscovery();
+      if (!powered) {
+        _scanModeActive = false;
+        _startingDiscovery = false;
+        _dismissPairingRequest(reject: true);
+        await _stopDiscovery();
+      }
       await adapter.setPowered(powered);
       await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (_disposed) return;
       _updateState(
         (state) => state.copyWith(
           powered: adapter.powered,
-          scanning: powered && adapter.discovering && state.scanning,
-          clearBusyAddress: !powered,
-          clearPairingRequest: !powered,
+          scanning: powered &&
+              _scanModeActive &&
+              (adapter.discovering || _startingDiscovery),
         ),
       );
     } catch (e) {
@@ -515,6 +636,7 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
       return;
     }
 
+    _scanModeActive = true;
     _updateState((state) => state.copyWith(scanTimedOut: false));
 
     await _startDiscovery();
@@ -525,32 +647,58 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
   /// [timedOut] is `true` only when called from the 2-minute scan timer;
   /// `false` when the page is closed normally.
   Future<void> exitScanMode({bool timedOut = false}) async {
+    if (timedOut && (state.pairingRequest != null || state.busyAddress != null)) {
+      _scanTimer?.cancel();
+      _scanTimer = Timer(
+        const Duration(seconds: 30),
+        () => unawaited(exitScanMode(timedOut: true)),
+      );
+      return;
+    }
+    _scanModeActive = false;
+    _startingDiscovery = false;
     _scanTimer?.cancel();
     _scanTimer = null;
 
+    _dismissPairingRequest(reject: true);
     await _stopDiscovery();
 
     _updateState(
       (state) => state.copyWith(
-        clearPairingRequest: true,
         scanTimedOut: timedOut,
       ),
     );
   }
 
   Future<void> _startDiscovery() async {
-    if (_disposed) return;
+    if (_disposed || _startingDiscovery) return;
     final adapter = _adapter;
-    if (adapter == null || state.scanning || !_isOnScanPage) return;
+    if (adapter == null ||
+        state.scanning ||
+        !_isOnScanPage ||
+        !_scanModeActive ||
+        state.scanTimedOut) {
+      return;
+    }
+    _startingDiscovery = true;
     try {
       if (!adapter.powered) {
         await setPowered(true);
-        if (_disposed || !state.powered) return;
+        if (_disposed || !state.powered || !_isOnScanPage || !_scanModeActive) {
+          return;
+        }
       }
       await adapter.setDiscoveryFilter(
         transport: BlueZDiscoveryTransport.bredr,
       );
+      if (_disposed || !_isOnScanPage || !_scanModeActive) return;
       await adapter.startDiscovery();
+      if (_disposed || !_isOnScanPage || !_scanModeActive) {
+        try {
+          await adapter.stopDiscovery();
+        } catch (_) {}
+        return;
+      }
       _updateState((state) => state.copyWith(scanning: true));
       _scanTimer?.cancel();
       _scanTimer = Timer(
@@ -560,6 +708,8 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
     } catch (e) {
       _reportError('Unable to scan for devices: $e');
       _updateState((state) => state.copyWith(scanning: false));
+    } finally {
+      _startingDiscovery = false;
     }
   }
 
@@ -580,10 +730,10 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
 
   Future<bool> pairAndConnect(BlueZDevice device) async {
     if (state.busyAddress != null) return false;
-    if (!device.paired && !bluetoothDeviceIsSupported(device)) {
+    if (!bluetoothDeviceCanConnect(device)) {
       _reportError(
-        '${bluetoothDeviceName(device)} does not provide a supported phone or '
-        'media profile.',
+        '${bluetoothDeviceName(device)} does not offer a Bluetooth connection '
+        'profile. Connect it from the device first.',
       );
       return false;
     }
@@ -593,6 +743,9 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
     }
     final current = _connectedDeviceExcept(device);
     var leftScanPage = false;
+    final opId = ++_activeOperationId;
+    _scanTimer?.cancel();
+    _scanTimer = null;
     _updateState(
       (state) => state.copyWith(
         busyAddress: device.address,
@@ -601,8 +754,13 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
     );
     try {
       await _setDeviceBlocked(device, false);
-      if (!device.trusted) await device.setTrust(true);
       if (!device.paired) await device.pair();
+      if (_disposed) return false;
+      if (!device.trusted) await device.setTrust(true);
+      if (_disposed) return false;
+      if (state.pairingRequest?.devicePath == device.objectPath) {
+        _dismissPairingRequest(reject: false);
+      }
 
       _devices[device.address] = device;
       _publishDevices();
@@ -642,13 +800,29 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
       return true;
     } catch (e) {
       _reportError('Unable to connect to ${bluetoothDeviceName(device)}: $e');
-      _updateState((state) => state.copyWith(clearPairingRequest: true));
+      if (state.pairingRequest?.devicePath == device.objectPath) {
+        _dismissPairingRequest(reject: true);
+      }
       await _cleanupFailedPairing(device, isAgentCancel: false);
+      if (_disposed) return false;
       if (current != null && !current.connected) {
+        _updateState(
+          (state) => state.copyWith(
+            busyAddress: current.address,
+            operation: BluetoothOperation.connecting,
+            clearDisconnectingAddress: true,
+          ),
+        );
         try {
           await _setDeviceBlocked(current, false);
           await connectBlueZDevice(current);
-          if (current.connected) await _applyDeviceBlocks(current);
+          if (_disposed) return false;
+          if (current.connected) {
+            _connectedAddresses.add(current.address);
+            await _ensureHandsFreeProfile(current);
+            if (_disposed) return false;
+            await _applyDeviceBlocks(current);
+          }
         } catch (rollbackError) {
           debugPrint(
             'Bluetooth: Best-effort rollback to ${current.address} failed: '
@@ -656,6 +830,7 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
           );
         }
       }
+      if (_disposed) return false;
       if (!_devices.values.any((d) => d.connected)) {
         try {
           await _unblockAllDevices();
@@ -663,15 +838,25 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
           debugPrint('Bluetooth: Unable to unblock devices: $unblockError');
         }
       }
-      if (!leftScanPage) await _startDiscovery();
+      if (!_disposed && !leftScanPage && _scanModeActive && !state.scanTimedOut) {
+        await _startDiscovery();
+      }
       return false;
     } finally {
-      _updateState((state) => state.copyWith(clearBusyAddress: true));
+      if (_activeOperationId == opId) {
+        _updateState(
+          (state) => state.copyWith(
+            clearBusyAddress: true,
+            clearDisconnectingAddress: true,
+          ),
+        );
+      }
     }
   }
 
   Future<void> disconnect(BlueZDevice device) async {
     if (state.busyAddress != null || !device.connected) return;
+    final opId = ++_activeOperationId;
     _updateState(
       (state) => state.copyWith(
         busyAddress: device.address,
@@ -680,17 +865,22 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
     );
     try {
       await _disconnectDevice(device);
+      if (_disposed) return;
       await _unblockAllDevices();
+      if (_disposed) return;
       _publishDevices();
     } catch (e) {
       _reportError('Unable to disconnect ${bluetoothDeviceName(device)}: $e');
     } finally {
-      _updateState((state) => state.copyWith(clearBusyAddress: true));
+      if (_activeOperationId == opId) {
+        _updateState((state) => state.copyWith(clearBusyAddress: true));
+      }
     }
   }
 
   Future<void> removeDevice(BlueZDevice device) async {
     if (state.busyAddress != null) return;
+    final opId = ++_activeOperationId;
     _updateState(
       (state) => state.copyWith(
         busyAddress: device.address,
@@ -699,31 +889,43 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
     );
     try {
       if (device.connected) await _disconnectDevice(device);
+      if (_disposed) return;
       final adapter = _adapter;
       if (adapter == null) throw StateError('Bluetooth adapter unavailable');
       await adapter.removeDevice(device.objectPath);
+      if (_disposed) return;
       _devices.remove(device.address);
-      try {
-        await ref.read(contactStoreProvider)?.remove(device.address);
-      } catch (error) {
-        _reportError(
-          '${bluetoothDeviceName(device)} was forgotten, but its cached '
-          'contacts could not be deleted: $error',
-        );
+      _acceptedIncomingPairings.remove(device.address);
+      for (final cleaner in ref.read(bluetoothDeviceCacheCleanersProvider)) {
+        try {
+          await cleaner.remove(device.address);
+        } catch (error) {
+          debugPrint(
+            'Bluetooth: Failed to delete ${cleaner.label} (${error.runtimeType})',
+          );
+          _reportError(
+            'Device was forgotten, but its ${cleaner.label} could not be deleted.',
+          );
+        }
+        if (_disposed) return;
       }
       final connected = _devices.values.where((d) => d.connected).firstOrNull;
       if (connected == null) {
         await _unblockAllDevices();
       } else {
         await _ensureHandsFreeProfile(connected);
+        if (_disposed) return;
         await _applyDeviceBlocks(connected);
       }
+      if (_disposed) return;
       _publishDevices();
     } catch (e) {
       debugPrint('Bluetooth: Unable to remove device (${e.runtimeType})');
       _reportError('Unable to remove Bluetooth device.');
     } finally {
-      _updateState((state) => state.copyWith(clearBusyAddress: true));
+      if (_activeOperationId == opId) {
+        _updateState((state) => state.copyWith(clearBusyAddress: true));
+      }
     }
   }
 
@@ -746,6 +948,12 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
       'Bluetooth: respondToPairing for ${device?.address}, accepted: $accepted',
     );
 
+    if (accepted && device != null && state.busyAddress != device.address) {
+      _acceptedIncomingPairings.add(device.address);
+    } else if (!accepted && device != null) {
+      _acceptedIncomingPairings.remove(device.address);
+    }
+
     if (request.needsResponse) {
       _client.agentRespond(
         request.requestId,
@@ -753,14 +961,18 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
         response: response,
       );
     }
+    // Clear the overlay immediately so cancel cleanup cannot freeze the UI or
+    // wipe a newer pairing request that arrives while disconnect() awaits.
+    _dismissPairingRequest(reject: false, requestId: request.requestId);
     if (!accepted) {
       await _cleanupFailedPairing(
         device,
         cancelPairing: !request.needsResponse,
       );
-      await _startDiscovery();
+      if (!_disposed && _isOnScanPage && _scanModeActive && !state.scanTimedOut) {
+        await _startDiscovery();
+      }
     }
-    _updateState((state) => state.copyWith(clearPairingRequest: true));
   }
 
   // ── Pairing request helpers (used by BluetoothPairingRequest widget) ───────
@@ -777,19 +989,23 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
     try {
       await device.disconnect();
     } finally {
-      if (!device.connected) _intentionalDisconnects.remove(device.address);
-      _connectedAddresses.remove(device.address);
+      _intentionalDisconnects.remove(device.address);
+      if (!device.connected) _connectedAddresses.remove(device.address);
     }
   }
 
   Future<void> _applyDeviceBlocks(BlueZDevice connected) async {
-    for (final device in _devices.values.where((device) => device.paired)) {
+    final paired = _devices.values.where((device) => device.paired).toList();
+    for (final device in paired) {
+      if (_disposed) return;
       await _setDeviceBlocked(device, device.address != connected.address);
     }
   }
 
   Future<void> _unblockAllDevices() async {
-    for (final device in _devices.values.where((device) => device.paired)) {
+    final paired = _devices.values.where((device) => device.paired).toList();
+    for (final device in paired) {
+      if (_disposed) return;
       await _setDeviceBlocked(device, false);
     }
   }
@@ -898,7 +1114,10 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
       (state) => state.copyWith(
         devices: List.unmodifiable(
           _devices.values.where(
-            (device) => device.paired || bluetoothDeviceIsSupported(device),
+            (device) =>
+                device.paired ||
+                bluetoothDeviceCanConnect(device) ||
+                (device.connected && bluetoothDeviceIsSupported(device)),
           ),
         ),
       ),
@@ -930,6 +1149,25 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
 // ---------------------------------------------------------------------------
 // Provider
 // ---------------------------------------------------------------------------
+
+typedef BluetoothDeviceCacheCleaner = ({
+  String label,
+  Future<void> Function(String address) remove,
+});
+
+final bluetoothDeviceCacheCleanersProvider =
+    Provider<List<BluetoothDeviceCacheCleaner>>((ref) => [
+          (
+            label: 'cached contacts',
+            remove: (address) async =>
+                await ref.read(contactStoreProvider)?.remove(address),
+          ),
+          (
+            label: 'saved messages',
+            remove: (address) async =>
+                await ref.read(messageStoreProvider)?.remove(address),
+          ),
+        ]);
 
 final blueZClientFactoryProvider =
     Provider<BlueZClient Function()>((ref) => BlueZClient.new);

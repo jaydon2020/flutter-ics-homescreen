@@ -8,7 +8,9 @@ import 'package:flutter_ics_homescreen/data/data_providers/bluetooth_notifier.da
 import 'package:flutter_ics_homescreen/data/models/phone_models.dart';
 import 'package:flutter_ics_homescreen/data/services/contact_store.dart';
 import 'package:flutter_ics_homescreen/data/services/obex_backend.dart';
+import 'package:flutter_ics_homescreen/data/services/obex_transfer.dart';
 import 'package:flutter_ics_homescreen/data/services/phone_parsers.dart';
+import 'package:flutter_ics_homescreen/data/services/phone_data_limits.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final obexBackendFactoryProvider = Provider<ObexBackend Function()>(
@@ -24,13 +26,12 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
   Directory? _temporaryDirectory;
   StreamSubscription<BlueZObexEvent>? _eventSubscription;
   int _generation = 0;
+  int _nextTransferId = 0;
   bool _disposed = false;
   String? _requestedAddress;
-  bool _requestSession = false;
   CachedPhonebook? _cachedPhonebook;
   Future<void> _lifecycle = Future.value();
   Future<void> _pbap = Future.value();
-  final _transferSnapshots = <String, BlueZObexTransferProps>{};
 
   bool _isCurrent(int generation, [ObexBackend? backend]) =>
       !_disposed &&
@@ -42,7 +43,9 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
     ref.onDispose(() {
       _disposed = true;
       ++_generation;
-      unawaited(_lifecycle.then((_) => _disposeNative()));
+      unawaited(
+        _lifecycle.then((_) => _pbap).then((_) => _disposeNative()),
+      );
     });
     ref.listen(bluetoothProvider, (previous, next) => _syncBluetooth(next));
     return const PhoneDataState();
@@ -54,10 +57,13 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
     if (!_isCurrent(generation)) return;
     try {
       final cached = await ref.read(contactStoreProvider)?.load(address);
+      final contacts = cached == null
+          ? <PhoneContact>[]
+          : await compute(parseAndSortContacts, cached.source);
       if (!_isCurrent(generation)) return;
       _cachedPhonebook = cached;
       state = state.copyWith(
-        contacts: cached?.contacts ?? const [],
+        contacts: contacts,
         contactsAddress: address,
       );
     } catch (error) {
@@ -66,35 +72,25 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
         _cachedPhonebook = null;
         state = state.copyWith(contacts: const [], contactsAddress: address);
       }
-      debugPrint('Could not load cached contacts: $error');
+      debugPrint('Could not load cached contacts (${error.runtimeType})');
     }
   }
 
   void _syncBluetooth(BluetoothState bluetooth) {
     if (_disposed) return;
-    final pending = bluetooth.operation == BluetoothOperation.connecting
-        ? bluetooth.busyAddress
-        : null;
-    final device = bluetooth.devices
-        .where(
-          (device) => pending != null
-              ? device.address == pending
-              : device.connected && bluetoothDeviceIsSupported(device),
-        )
-        .firstOrNull;
-    final address = pending ?? device?.address;
-    // Pairing establishes a temporary link which BlueZ then resets. Load the
-    // cache now, but open PBAP only once that connection sequence finishes.
-    final openSession = pending == null && device != null;
-    if (address == _requestedAddress && openSession == _requestSession) return;
+    final device = bluetooth.connectedPhone;
+    final address = device?.address;
+    if (address == _requestedAddress &&
+        (address != null || state.deviceAddress == null)) {
+      return;
+    }
     if (address == null) {
       unawaited(_disconnect());
     } else {
       unawaited(
         _connect(
           address,
-          device == null ? address : bluetoothDeviceName(device),
-          openSession: openSession,
+          bluetoothDeviceName(device!),
         ),
       );
     }
@@ -102,11 +98,7 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
 
   Future<void> retry() async {
     final bluetooth = ref.read(bluetoothProvider);
-    final connected = bluetooth.devices
-        .where(
-          (device) => device.connected && bluetoothDeviceIsSupported(device),
-        )
-        .firstOrNull;
+    final connected = bluetooth.connectedPhone;
     if (connected == null) {
       _syncBluetooth(bluetooth);
       return;
@@ -121,13 +113,10 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
   Future<void> _connect(
     String address,
     String name, {
-    bool openSession = true,
     bool forceContacts = false,
   }) async {
     final generation = ++_generation;
-    _transferSnapshots.clear();
     _requestedAddress = address;
-    _requestSession = openSession;
     state = PhoneDataState(
       status: PhoneConnectionStatus.connecting,
       deviceAddress: address,
@@ -137,25 +126,48 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
       busy: true,
     );
     final cachedContacts = _loadCachedContacts(generation, address);
+    final operations = _pbap;
     final task = _lifecycle.then((_) async {
+      await operations;
       await _disposeNative();
       if (!_isCurrent(generation)) return;
       await cachedContacts;
-      if (!_isCurrent(generation) || !openSession) return;
+      if (!_isCurrent(generation)) return;
+      ObexBackend? localBackend;
+      Directory? localTempDir;
       try {
-        final backend = ref.read(obexBackendFactoryProvider)();
+        localBackend = ref.read(obexBackendFactoryProvider)();
+        localTempDir = await Directory.systemTemp.createTemp('agl-phone-');
+        if (!_isCurrent(generation)) {
+          await localBackend.close();
+          if (await localTempDir.exists()) {
+            await localTempDir.delete(recursive: true);
+          }
+          return;
+        }
+        await localBackend.open(address).timeout(const Duration(seconds: 15));
+        if (!_isCurrent(generation)) {
+          await localBackend.close();
+          if (await localTempDir.exists()) {
+            await localTempDir.delete(recursive: true);
+          }
+          return;
+        }
+        final backend = localBackend;
         _backend = backend;
-        _temporaryDirectory = await Directory.systemTemp.createTemp(
-          'agl-phone-',
-        );
-        if (!_isCurrent(generation, backend)) return;
-        await backend.open(address).timeout(const Duration(seconds: 15));
-        if (!_isCurrent(generation, backend)) return;
+        _temporaryDirectory = localTempDir;
+        localBackend = null;
+        localTempDir = null;
         _eventSubscription = backend.events.listen(
           (event) {
             if (!_isCurrent(generation, backend)) return;
             final payload = event.payload;
-            if (payload is BlueZObexTransferProps) _recordTransfer(payload);
+            if (payload is BlueZObexObjectRemoved &&
+                payload.interfaceName == 'org.bluez.obex.Session1' &&
+                payload.objectPath == backend.sessionPath) {
+              unawaited(_handleServiceLoss());
+              return;
+            }
           },
           onError: (Object error) {
             if (_isCurrent(generation, backend)) _setError(error);
@@ -172,6 +184,14 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
           clearError: true,
         );
       } catch (_) {
+        try {
+          await localBackend?.close();
+        } catch (_) {}
+        if (localTempDir != null && await localTempDir.exists()) {
+          try {
+            await localTempDir.delete(recursive: true);
+          } catch (_) {}
+        }
         await _disposeNative();
         rethrow;
       }
@@ -179,7 +199,7 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
     _lifecycle = task.then((_) {}, onError: (Object _, StackTrace __) {});
     try {
       await task;
-      if (!_isCurrent(generation) || !openSession) return;
+      if (!_isCurrent(generation)) return;
       await refreshContacts(force: forceContacts);
       if (!_isCurrent(generation)) return;
       await refreshRecents();
@@ -195,20 +215,31 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
 
   Future<void> _disconnect() async {
     ++_generation;
-    _transferSnapshots.clear();
     _requestedAddress = null;
-    _requestSession = false;
+    _cachedPhonebook = null;
     state = const PhoneDataState();
-    final task = _lifecycle.then((_) => _disposeNative());
+    final operations = _pbap;
+    final task =
+        _lifecycle.then((_) => operations).then((_) => _disposeNative());
     _lifecycle = task.then((_) {}, onError: (Object _, StackTrace __) {});
     await task;
   }
 
   Future<void> _handleServiceLoss() async {
+    final generation = _generation;
+    final saved = state;
     await _disconnect();
-    if (_disposed || _requestedAddress != null) return;
-    state = state.copyWith(
+    if (_disposed ||
+        _generation != generation + 1 ||
+        _requestedAddress != null ||
+        ref.read(bluetoothProvider).connectedPhone?.address !=
+            saved.deviceAddress) {
+      return;
+    }
+    state = saved.copyWith(
       status: PhoneConnectionStatus.error,
+      busy: false,
+      pbapAvailable: false,
       error: 'Bluetooth data service disconnected',
     );
   }
@@ -226,10 +257,16 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
     try {
       await backend?.close();
     } catch (error) {
-      debugPrint('Could not close phone data session: $error');
+      debugPrint('Could not close phone data session (${error.runtimeType})');
     }
-    if (directory != null && await directory.exists()) {
-      await directory.delete(recursive: true);
+    try {
+      if (directory != null && await directory.exists()) {
+        await directory.delete(recursive: true);
+      }
+    } catch (error) {
+      debugPrint(
+        'Could not remove PBAP temporary files (${error.runtimeType})',
+      );
     }
   }
 
@@ -244,7 +281,10 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
     final directory = _temporaryDirectory;
     final address = state.deviceAddress;
     final generation = _generation;
-    if (backend == null || directory == null || address == null) {
+    if (state.status != PhoneConnectionStatus.ready ||
+        backend == null ||
+        directory == null ||
+        address == null) {
       return Future.value();
     }
     return _queuePhonebook(() async {
@@ -297,23 +337,12 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
           await _saveContacts(cached, generation, backend);
           return;
         }
-        final target = '${directory.path}/contacts.vcf';
-        final file = File(target);
-        if (await file.exists()) await file.delete();
-        if (!_isCurrent(generation, backend)) return;
-        final transfer = await backend.pullAllPhonebook(
-          target,
-          filters: const {
-            'Format': 'vcard30',
-            'Fields': ['FN', 'N', 'TEL', 'UID', 'PHOTO'],
-          },
-        );
-        await _waitForTransfer(
-          transfer,
-          backend: backend,
-          generation: generation,
-        );
-        final source = await file.readAsString();
+        final source = await _pullPhonebook(
+            backend, generation, '${directory.path}/contacts.vcf',
+            filters: const {
+              'Format': 'vcard30',
+              'Fields': ['FN', 'N', 'TEL', 'UID', 'PHOTO'],
+            });
         validatePhonebook(source);
         if (source.trim().isEmpty && await backend.phonebookSize() != 0) {
           throw const FormatException('Received an incomplete phonebook');
@@ -325,8 +354,10 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
           revision: revision,
           listing: listing,
         );
+        final contacts = await compute(parseAndSortContacts, source);
+        if (!_isCurrent(generation, backend)) return;
         state = state.copyWith(
-          contacts: updated.contacts,
+          contacts: contacts,
           contactsAddress: address,
           pbapAvailable: true,
           clearError: state.error?.startsWith('Contacts ') ?? false,
@@ -360,8 +391,9 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
         listing: phonebook.listing,
       );
     } catch (error) {
+      debugPrint('Could not save cached contacts (${error.runtimeType})');
       if (_isCurrent(generation, backend)) {
-        _setError('Contacts loaded but could not be saved: $error');
+        _setError('Contacts loaded, but could not be saved.');
       }
     }
   }
@@ -376,11 +408,16 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
     final backend = _backend;
     final directory = _temporaryDirectory;
     final generation = _generation;
-    if (backend == null || directory == null) return Future.value();
+    if (state.status != PhoneConnectionStatus.ready ||
+        backend == null ||
+        directory == null) {
+      return Future.value();
+    }
     return _queuePhonebook(() async {
       if (!_isCurrent(generation, backend)) return;
       try {
         List<RecentCall> recents;
+        String? warning;
         try {
           recents = await _pullRecents(
             backend,
@@ -390,19 +427,30 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
           );
         } catch (_) {
           final lists = <List<RecentCall>>[];
+          var failedFolders = 0;
+          Object? lastError;
           for (final item in const [
             ('ich', 'incoming.vcf'),
             ('och', 'outgoing.vcf'),
             ('mch', 'missed.vcf'),
           ]) {
-            lists.add(
-              await _pullRecents(
+            if (!_isCurrent(generation, backend)) return;
+            try {
+              lists.add(await _pullRecents(
                 backend,
                 generation,
                 item.$1,
                 '${directory.path}/${item.$2}',
-              ),
-            );
+              ));
+            } catch (error) {
+              failedFolders++;
+              lastError = error;
+            }
+          }
+          if (lists.isEmpty) throw lastError ?? StateError('No call history');
+          if (failedFolders > 0) {
+            warning = 'Some call history folders are unavailable. '
+                'Showing the calls this phone provided.';
           }
           recents = lists.expand((items) => items).toList();
         }
@@ -412,10 +460,17 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
         };
         final sorted = unique.values.toList()
           ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
+        if (sorted.length > maxRecentCalls) {
+          _setError(
+              'Showing the latest $maxRecentCalls calls. Call history exceeds the supported limit.');
+        }
         state = state.copyWith(
-          recents: sorted,
-          clearError:
-              state.error?.startsWith('Call history unavailable:') ?? false,
+          recents: sorted.take(maxRecentCalls).toList(),
+          error: warning,
+          clearError: warning == null &&
+              ((state.error?.startsWith('Call history unavailable:') ?? false) ||
+                  (state.error?.startsWith('Some call history folders') ??
+                      false)),
         );
       } catch (error) {
         if (!_isCurrent(generation, backend)) return;
@@ -425,6 +480,8 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
       }
     });
   }
+
+  void clearError() => state = state.copyWith(clearError: true);
 
   Future<List<RecentCall>> _pullRecents(
     ObexBackend backend,
@@ -436,102 +493,40 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
       throw StateError('Phone disconnected');
     }
     await backend.selectPhonebook('int', phonebook);
-    final transfer = await backend.pullAllPhonebook(
-      target,
-      filters: const {'Format': 'vcard30'},
-    );
-    await _waitForTransfer(transfer, backend: backend, generation: generation);
-    return parseVCardRecents(await File(target).readAsString());
+    final source = await _pullPhonebook(backend, generation, target);
+    final recents = await compute(parseVCardRecents, source);
+    if (_isCurrent(generation, backend) &&
+        RegExp('BEGIN:VCARD', caseSensitive: false).allMatches(source).length >
+            maxRecentCalls) {
+      _setError(
+          'Showing the first $maxRecentCalls calls per phonebook. Call history exceeds the supported limit.');
+    }
+    return recents;
   }
 
-  bool _transferFinished(BlueZObexTransferProps? props) =>
-      props?.status.toLowerCase() == 'complete' ||
-      props?.status.toLowerCase() == 'error';
-
-  void _recordTransfer(BlueZObexTransferProps props) {
-    _transferSnapshots.removeWhere(
-      (id, snapshot) => id != props.objectPath && _transferFinished(snapshot),
-    );
-    // A late polling response must not overwrite a terminal event snapshot.
-    if (!_transferFinished(_transferSnapshots[props.objectPath])) {
-      _transferSnapshots[props.objectPath] = props;
-    }
-  }
-
-  Future<void> _waitForTransfer(
-    BlueZObexTransferResult transfer, {
-    required ObexBackend backend,
-    required int generation,
-  }) async {
-    if (!_isCurrent(generation, backend)) {
-      throw StateError('Phone disconnected');
-    }
-    final id = transfer.transferPath;
-    final initial = {
-      for (final property in transfer.properties)
-        property.key.toLowerCase(): property.value,
-    };
-    if (initial.containsKey('status')) {
-      _recordTransfer(
-        BlueZObexTransferProps(
-          objectPath: id,
-          status: initial['status']!,
-          size: int.tryParse(initial['size'] ?? '') ?? 0,
-          transferred: int.tryParse(initial['transferred'] ?? '') ?? 0,
-        ),
-      );
-    }
-    final absoluteDeadline = DateTime.now().add(const Duration(minutes: 5));
-    var inactivityDeadline = DateTime.now().add(const Duration(seconds: 30));
-    var lastTransferred = -1;
-    try {
-      while (DateTime.now().isBefore(absoluteDeadline) &&
-          DateTime.now().isBefore(inactivityDeadline)) {
-        if (!_isCurrent(generation, backend)) {
-          throw StateError('Phone disconnected');
-        }
-        var props = _transferSnapshots[id];
-        if (!_transferFinished(props)) {
-          try {
-            final polled = await backend.transferProperties(id);
-            if (!_isCurrent(generation, backend)) {
-              throw StateError('Phone disconnected');
-            }
-            _recordTransfer(polled);
-            props = _transferSnapshots[id];
-          } catch (error) {
-            if (!error.toString().contains('UnknownObject')) rethrow;
-            // Native events queued while GetAll was in flight can confirm that
-            // BlueZ completed or failed the transfer before removing its object.
-            if (!_transferFinished(_transferSnapshots[id])) {
-              await Future<void>.delayed(const Duration(milliseconds: 200));
-            }
-            props = _transferSnapshots[id];
-            if (!_transferFinished(props)) rethrow;
-          }
-        }
-        if (!_isCurrent(generation, backend)) {
-          throw StateError('Phone disconnected');
-        }
-        if (props!.transferred > lastTransferred) {
-          lastTransferred = props.transferred;
-          inactivityDeadline = DateTime.now().add(
-            const Duration(seconds: 30),
-          );
-        }
-        final status = props.status.toLowerCase();
-        if (status == 'complete') return;
-        if (status == 'error') throw StateError('OBEX transfer failed');
-        await Future<void>.delayed(const Duration(milliseconds: 200));
+  Future<String> _pullPhonebook(
+      ObexBackend backend, int generation, String target,
+      {Map<String, Object?> filters = const {'Format': 'vcard30'}}) async {
+    final file = File('$target.${_nextTransferId++}');
+    Future<void> removeFile() async {
+      try {
+        if (await file.exists()) await file.delete();
+      } catch (_) {
+        debugPrint('Could not remove PBAP transfer file');
       }
-      await backend.cancelTransfer(id);
-      throw TimeoutException(
-        DateTime.now().isAfter(absoluteDeadline)
-            ? 'OBEX transfer exceeded 5 minutes'
-            : 'OBEX transfer made no progress for 30 seconds',
-      );
+    }
+
+    try {
+      if (await file.exists()) await file.delete();
+      await ObexTransfer(
+              backend: backend,
+              isCurrent: () => _isCurrent(generation, backend),
+              maxBytes: maxPhonebookBytes,
+              onAbandoned: removeFile)
+          .run(() => backend.pullAllPhonebook(file.path, filters: filters));
+      return await readBoundedText(file, maxPhonebookBytes);
     } finally {
-      _transferSnapshots.remove(id);
+      await removeFile();
     }
   }
 
@@ -540,8 +535,28 @@ class PhoneDataNotifier extends Notifier<PhoneDataState> {
   }
 }
 
-String _friendlyError(Object error) =>
-    error.toString().replaceFirst(RegExp(r'^\w+(?:Exception|Error):\s*'), '');
+String _friendlyError(Object error) {
+  if (error is String) return error;
+  if (error is TimeoutException) {
+    return 'Request timed out. Check your phone and retry.';
+  }
+  if (error is FileSystemException) {
+    return 'Could not access local phone storage.';
+  }
+  if (error is FormatException) {
+    return 'Received unreadable phone data.';
+  }
+  if (error is ObexTransferException) {
+    return 'Bluetooth data transfer did not complete.';
+  }
+  final detail = error.toString().toLowerCase();
+  if (detail.contains('access denied') ||
+      detail.contains('permission denied') ||
+      detail.contains('not authorized')) {
+    return 'Access denied. Allow phonebook access on your phone and retry.';
+  }
+  return 'Check Bluetooth phone access and retry.';
+}
 
 final phoneDataProvider = NotifierProvider<PhoneDataNotifier, PhoneDataState>(
   PhoneDataNotifier.new,

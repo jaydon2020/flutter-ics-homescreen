@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show debugPrint, setEquals;
 import 'package:flutter_ics_homescreen/data/data_providers/bluetooth_notifier.dart';
 import 'package:flutter_ics_homescreen/data/data_providers/phone_data_notifier.dart';
 import 'package:flutter_ics_homescreen/data/models/call_state.dart';
@@ -14,18 +15,25 @@ final telephonyBackendFactoryProvider =
     );
 
 class CallStateNotifier extends Notifier<CallState> {
+  CallStateNotifier({this.commandTimeout = const Duration(seconds: 15)});
+  final Duration commandTimeout;
   TelephonyBackend? _backend;
   StreamSubscription<TelephonySnapshot>? _subscription;
   Timer? _durationTimer;
   Timer? _reconnectTimer;
   DateTime? _activeSince;
+  final Map<String, DateTime> _callStartTimes = {};
   int _savedMicrophoneVolume = 8;
   int _savedSpeakerVolume = 8;
   int _generation = 0;
   bool _disposed = false;
-  bool _commandInFlight = false;
+  int _pendingCommands = 0;
+  bool get _commandInFlight => _pendingCommands > 0;
+  Future<void> _commandQueue = Future.value();
   int? _activatingTransport;
   int? _retryTransportActivation;
+  int _transportActivationAttempts = 0;
+  static const int _maxTransportActivationAttempts = 3;
   String? _requestedAddress;
   String? _pendingDialName;
   String? _pendingDialNumber;
@@ -38,6 +46,8 @@ class CallStateNotifier extends Notifier<CallState> {
     ref.onDispose(() {
       _disposed = true;
       ++_generation;
+      _durationTimer?.cancel();
+      _durationTimer = null;
       _reconnectTimer?.cancel();
       unawaited(_lifecycle.then((_) => _disposeBackend()));
     });
@@ -48,7 +58,9 @@ class CallStateNotifier extends Notifier<CallState> {
       ),
       (_, __) {
         final backend = _backend;
-        if (!_disposed && backend != null) _applySnapshot(backend.current);
+        if (!_disposed && backend != null) {
+          _applySnapshot(backend.current, _generation);
+        }
       },
     );
     return const CallState.initial();
@@ -58,14 +70,7 @@ class CallStateNotifier extends Notifier<CallState> {
 
   void _syncBluetooth(BluetoothState bluetooth) {
     if (_disposed) return;
-    final device = bluetooth.devices
-        .where(
-          (item) =>
-              item.connected &&
-              bluetoothDeviceIsSupported(item) &&
-              bluetooth.busyAddress != item.address,
-        )
-        .firstOrNull;
+    final device = bluetooth.connectedPhone;
     if (device == null) {
       if (_requestedAddress != null) unawaited(_disconnect());
     } else if (device.address != _requestedAddress ||
@@ -78,9 +83,12 @@ class CallStateNotifier extends Notifier<CallState> {
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
     final generation = ++_generation;
-    _commandInFlight = false;
+    _pendingCommands = 0;
+    _commandQueue = Future.value();
+    _transportActivationAttempts = 0;
     _pendingDialName = null;
     _pendingDialNumber = null;
+    _callStartTimes.clear();
     _requestedAddress = address;
     state = const CallState.initial().copyWith(
       deviceAddress: address,
@@ -94,11 +102,17 @@ class CallStateNotifier extends Notifier<CallState> {
         _backend = backend;
         _subscription = backend.snapshots.listen(
           (snapshot) {
-            if (_isCurrent(generation)) _applySnapshot(snapshot);
+            if (_isCurrent(generation)) _applySnapshot(snapshot, generation);
           },
           onError: (Object error) {
             if (_isCurrent(generation)) {
-              _operationFailed(error);
+              _durationTimer?.cancel();
+              _activeSince = null;
+              _scheduleDisposeBackend();
+              state = const CallState.initial().copyWith(
+                deviceAddress: address,
+                error: _friendlyTelephonyError(error),
+              );
               _scheduleReconnect(address, generation);
             }
           },
@@ -106,6 +120,7 @@ class CallStateNotifier extends Notifier<CallState> {
             if (_isCurrent(generation)) {
               _durationTimer?.cancel();
               _activeSince = null;
+              _scheduleDisposeBackend();
               state = const CallState.initial().copyWith(
                 deviceAddress: address,
                 error: 'Telephony service disconnected',
@@ -116,8 +131,14 @@ class CallStateNotifier extends Notifier<CallState> {
         );
         await backend.connect().timeout(const Duration(seconds: 12));
         if (!_isCurrent(generation)) return;
-        await backend.refresh();
-        if (_isCurrent(generation)) _applySnapshot(backend.current);
+        try {
+          await backend.refresh().timeout(const Duration(seconds: 8));
+        } catch (refreshError) {
+          debugPrint(
+            'Telephony initial refresh skipped (${refreshError.runtimeType})',
+          );
+        }
+        if (_isCurrent(generation)) _applySnapshot(backend.current, generation);
       } catch (error) {
         if (_isCurrent(generation)) {
           await _disposeBackend();
@@ -146,14 +167,21 @@ class CallStateNotifier extends Notifier<CallState> {
     ++_generation;
     _reconnectTimer?.cancel();
     _reconnectTimer = null;
-    _commandInFlight = false;
+    _pendingCommands = 0;
+    _commandQueue = Future.value();
     _pendingDialName = null;
     _pendingDialNumber = null;
+    _callStartTimes.clear();
     _requestedAddress = null;
     state = const CallState.initial();
     final task = _lifecycle.then((_) => _disposeBackend());
     _lifecycle = task.then((_) {}, onError: (Object _, StackTrace __) {});
     await task;
+  }
+
+  void _scheduleDisposeBackend() {
+    final task = _lifecycle.then((_) => _disposeBackend());
+    _lifecycle = task.then((_) {}, onError: (Object _, StackTrace __) {});
   }
 
   Future<void> _disposeBackend() async {
@@ -166,7 +194,9 @@ class CallStateNotifier extends Notifier<CallState> {
     _backend = null;
     await subscription?.cancel();
     try {
-      await backend?.close();
+      if (backend != null) {
+        await backend.close().timeout(const Duration(seconds: 5));
+      }
     } catch (_) {}
   }
 
@@ -175,15 +205,32 @@ class CallStateNotifier extends Notifier<CallState> {
     _reconnectTimer = Timer(const Duration(seconds: 3), () {
       _reconnectTimer = null;
       if (!_isCurrent(generation) || _requestedAddress != address) return;
-      final connected = ref.read(bluetoothProvider).devices.any(
-            (device) => device.connected && device.address == address,
-          );
+      final connected =
+          ref.read(bluetoothProvider).connectedPhone?.address == address;
       if (connected) unawaited(_connect(address));
     });
   }
 
-  void _applySnapshot(TelephonySnapshot snapshot) {
+  void _applySnapshot(TelephonySnapshot snapshot, int generation) {
     final address = state.deviceAddress;
+    if (snapshot.clientState == PipeWireTelephonyClientState.unavailable ||
+        snapshot.clientState == PipeWireTelephonyClientState.closed) {
+      _durationTimer?.cancel();
+      _durationTimer = null;
+      _activeSince = null;
+      _pendingDialName = null;
+      _pendingDialNumber = null;
+      _callStartTimes.clear();
+      _scheduleDisposeBackend();
+      state = const CallState.initial().copyWith(
+        deviceAddress: address,
+        error: snapshot.error != null
+            ? _friendlyTelephonyError(snapshot.error!)
+            : 'Telephony service unavailable',
+      );
+      if (address != null) _scheduleReconnect(address, generation);
+      return;
+    }
     final matchingGateway =
         snapshot.gatewayAddress != null &&
         address != null &&
@@ -212,21 +259,27 @@ class CallStateNotifier extends Notifier<CallState> {
       _pendingDialName = null;
       _pendingDialNumber = null;
     }
-    final primaryChanged = primary?.id != state.activeCallId;
-    if (primaryChanged) {
-      _durationTimer?.cancel();
-      _activeSince = null;
+    final activeIds = calls.map((call) => call.id).toSet();
+    _callStartTimes.removeWhere((id, _) => !activeIds.contains(id));
+    for (final call in calls) {
+      if (call.state == PipeWireCallState.active) {
+        _callStartTimes.putIfAbsent(call.id, DateTime.now);
+      }
     }
-    if (nextStatus == CallStatus.active &&
-        (primaryChanged || state.status != CallStatus.active)) {
-      _activeSince ??= DateTime.now();
-      _startDurationTimer();
-    } else if (nextStatus != CallStatus.active &&
-        nextStatus != CallStatus.held) {
+    _activeSince = primary == null ? null : _callStartTimes[primary.id];
+    if (_activeSince != null &&
+        (nextStatus == CallStatus.active || nextStatus == CallStatus.held)) {
+      if (_durationTimer == null || !_durationTimer!.isActive) {
+        _startDurationTimer();
+      }
+    } else {
       _durationTimer?.cancel();
-      if (primary == null) _activeSince = null;
+      _durationTimer = null;
     }
     final transport = snapshot.transportState;
+    if (calls.isEmpty || transport == PipeWireTransportState.active) {
+      _transportActivationAttempts = 0;
+    }
     final activateAudio =
         calls.any((call) => call.state == PipeWireCallState.active) &&
         transport != null &&
@@ -250,14 +303,17 @@ class CallStateNotifier extends Notifier<CallState> {
       status: nextStatus,
       name: primary == null ? '' : _displayName(primary),
       number: primary?.number ?? '',
-      photo: primary == null ? null : _contactForNumber(primary.number)?.photo,
-      duration: primary == null || primaryChanged
+      photo: primary == null
+          ? null
+          : _contactForNumber(primary.number, name: primary.name)?.photo,
+      duration: _activeSince == null
           ? Duration.zero
-          : state.duration,
+          : DateTime.now().difference(_activeSince!),
       isHeld: nextStatus == CallStatus.held,
       connected: connected,
       busy: _commandInFlight,
       isMuted: snapshot.microphoneVolume == 0,
+      isSpeaker: (snapshot.speakerVolume ?? 0) > 0,
       gatewayAddress: snapshot.gatewayAddress,
       activeCallId: primary?.id,
       speakerVolume: snapshot.speakerVolume,
@@ -266,7 +322,9 @@ class CallStateNotifier extends Notifier<CallState> {
       codec: snapshot.codec,
       rejectSco: snapshot.rejectSco,
       participants: participants,
-      error: snapshot.error?.toString() ?? gatewayError,
+      error: snapshot.error != null
+          ? _friendlyTelephonyError(snapshot.error!)
+          : gatewayError,
       clearCall: primary == null,
       clearError: snapshot.error == null && gatewayError == null,
     );
@@ -286,6 +344,8 @@ class CallStateNotifier extends Notifier<CallState> {
       _retryTransportActivation = generation;
       return;
     }
+    if (_transportActivationAttempts >= _maxTransportActivationAttempts) return;
+    _transportActivationAttempts++;
     _activatingTransport = generation;
     try {
       await _backend?.activateTransport(address);
@@ -296,6 +356,7 @@ class CallStateNotifier extends Notifier<CallState> {
       if (_retryTransportActivation == generation) {
         _retryTransportActivation = null;
         if (_isCurrent(generation) &&
+            _transportActivationAttempts < _maxTransportActivationAttempts &&
             state.participants.any(
               (call) => call.status == CallStatus.active,
             ) &&
@@ -311,9 +372,16 @@ class CallStateNotifier extends Notifier<CallState> {
 
   TelephonyCallInfo? _primaryCall(List<TelephonyCallInfo> calls) {
     if (calls.isEmpty) return null;
+    final incoming = calls.where((call) =>
+        call.state == PipeWireCallState.incoming ||
+        call.state == PipeWireCallState.waiting).firstOrNull;
+    if (incoming != null) return incoming;
+    final outgoing = calls.where((call) =>
+        (call.state == PipeWireCallState.dialing ||
+            call.state == PipeWireCallState.alerting) &&
+        normalizePhoneNumber(call.number) == _pendingDialNumber).firstOrNull;
+    if (outgoing != null) return outgoing;
     for (final desired in [
-      PipeWireCallState.incoming,
-      PipeWireCallState.waiting,
       PipeWireCallState.active,
       PipeWireCallState.dialing,
       PipeWireCallState.alerting,
@@ -336,24 +404,30 @@ class CallStateNotifier extends Notifier<CallState> {
         _pendingDialName != null) {
       return _pendingDialName!;
     }
-    final contact = _contactForNumber(call.number);
+    final contact = _contactForNumber(call.number, name: call.name);
     return contact?.name ??
         (call.number.isEmpty ? 'Unknown caller' : call.number);
   }
 
   Future<void> startCall(String number, {String? name}) async {
+    final String dialNumber;
+    try {
+      dialNumber = sanitizeDialNumber(number);
+    } on FormatException catch (error) {
+      _operationFailed(error);
+      return;
+    }
     final generation = _generation;
     await _run((backend, address) {
       final resolvedName = name?.trim();
       _pendingDialName = resolvedName == null || resolvedName.isEmpty
-          ? _contactName(number)
+          ? _contactName(dialNumber)
           : resolvedName;
-      _pendingDialNumber = normalizePhoneNumber(number);
-      return backend.dial(address, number);
+      _pendingDialNumber = normalizePhoneNumber(dialNumber);
+      return backend.dial(address, dialNumber);
     });
     if (_isCurrent(generation) &&
         state.error != null &&
-        state.status == CallStatus.idle &&
         !_commandInFlight) {
       _pendingDialName = null;
       _pendingDialNumber = null;
@@ -364,7 +438,7 @@ class CallStateNotifier extends Notifier<CallState> {
     return _contactForNumber(number)?.name;
   }
 
-  PhoneContact? _contactForNumber(String number) {
+  PhoneContact? _contactForNumber(String number, {String name = ''}) {
     final phone = ref.read(phoneDataProvider);
     final address = state.deviceAddress;
     if (address == null ||
@@ -373,15 +447,7 @@ class CallStateNotifier extends Notifier<CallState> {
             _normalizeAddress(address)) {
       return null;
     }
-    final normalized = normalizePhoneNumber(number);
-    if (normalized.isEmpty) return null;
-    return phone.contacts
-        .where(
-          (contact) => contact.numbers.any(
-            (candidate) => normalizePhoneNumber(candidate) == normalized,
-          ),
-        )
-        .firstOrNull;
+    return matchPhoneContact(phone.contacts, number: number, name: name);
   }
 
   Future<void> acceptCall() async {
@@ -402,35 +468,74 @@ class CallStateNotifier extends Notifier<CallState> {
 
   Future<void> hangupAll() =>
       _run((backend, address) => backend.hangupAll(address));
-  Future<void> sendTones(String tones) =>
-      _run((backend, address) => backend.sendTones(address, tones));
+  Future<void> sendTones(String tones) async {
+    final String sanitized;
+    try {
+      sanitized = sanitizeDtmfTones(tones);
+    } on FormatException catch (error) {
+      _operationFailed(error);
+      return;
+    }
+    await _run((backend, address) => backend.sendTones(address, sanitized));
+  }
   Future<void> swapCalls() async {
     if (state.canSwap) {
-      await _run((backend, address) => backend.swapCalls(address));
+      await _run((backend, address) async {
+        if (state.canSwap) await backend.swapCalls(address);
+      });
+    }
+  }
+
+  Future<void> toggleHold() async {
+    if (state.status == CallStatus.active || state.status == CallStatus.held) {
+      await _run((backend, address) async {
+        if (!state.hasWaitingCall) await backend.swapCalls(address);
+      });
     }
   }
 
   Future<void> releaseAndAnswer() async {
-    if (state.hasWaitingCall) {
-      await _run((backend, address) => backend.releaseAndAnswer(address));
-    }
+    final waiting = _incomingCallId;
+    final active = _activeIds;
+    if (waiting == null || active.isEmpty) return;
+    await _run((backend, address) async {
+      if (_incomingCallId == waiting && setEquals(active, _activeIds)) {
+        await backend.releaseAndAnswer(address);
+      }
+    });
   }
 
+  Set<String> get _activeIds => {
+    for (final call in state.participants)
+      if (call.status == CallStatus.active) call.id,
+  };
+
   Future<void> releaseAndSwap() async {
-    if (state.canSwap) {
-      await _run((backend, address) => backend.releaseAndSwap(address));
-    }
+    if (!state.canSwap) return;
+    final active = _activeIds;
+    await _run((backend, address) async {
+      if (state.canSwap && setEquals(active, _activeIds)) {
+        await backend.releaseAndSwap(address);
+      }
+    });
   }
 
   Future<void> holdAndAnswer() async {
-    if (state.hasWaitingCall) {
-      await _run((backend, address) => backend.holdAndAnswer(address));
-    }
+    final waiting = _incomingCallId;
+    if (!state.hasWaitingCall || state.requiresReleaseToAnswer) return;
+    await _run((backend, address) async {
+      if (_incomingCallId == waiting && state.hasWaitingCall &&
+          !state.requiresReleaseToAnswer) {
+        await backend.holdAndAnswer(address);
+      }
+    });
   }
 
   Future<void> createMultiparty() async {
     if (state.canMerge) {
-      await _run((backend, address) => backend.createMultiparty(address));
+      await _run((backend, address) async {
+        if (state.canMerge) await backend.createMultiparty(address);
+      });
     }
   }
 
@@ -448,7 +553,6 @@ class CallStateNotifier extends Notifier<CallState> {
       _run((backend, address) => backend.setRejectSco(address, reject));
 
   Future<void> toggleMute() async {
-    if (_commandInFlight) return;
     final generation = _generation;
     final muted = !state.isMuted;
     await setMicrophoneVolume(muted ? 0 : _savedMicrophoneVolume);
@@ -458,7 +562,6 @@ class CallStateNotifier extends Notifier<CallState> {
   }
 
   Future<void> toggleSpeaker() async {
-    if (_commandInFlight) return;
     final generation = _generation;
     final enabled = !state.isSpeaker;
     await setSpeakerVolume(enabled ? _savedSpeakerVolume : 0);
@@ -474,36 +577,51 @@ class CallStateNotifier extends Notifier<CallState> {
 
   Future<void> _run(
     Future<void> Function(TelephonyBackend, String) action,
-  ) async {
-    if (_disposed || _commandInFlight) return;
-    final backend = _backend;
-    final address = state.deviceAddress;
-    if (backend == null || address == null || !state.connected) {
-      _operationFailed('Phone telephony is not connected');
-      return;
-    }
+  ) {
+    if (_disposed) return Future.value();
     final generation = _generation;
-    _commandInFlight = true;
-    state = state.copyWith(busy: true, clearError: true);
-    try {
-      await action(backend, address);
-    } catch (error) {
-      if (_isCurrent(generation)) _operationFailed(error);
-    } finally {
-      if (_isCurrent(generation)) {
-        _commandInFlight = false;
-        state = state.copyWith(busy: false);
+    _pendingCommands++;
+    final task = _commandQueue.then((_) async {
+      if (!_isCurrent(generation)) return;
+      final backend = _backend;
+      final address = state.deviceAddress;
+      if (backend == null || address == null || !state.connected) {
+        _operationFailed('Phone telephony is not connected');
+        return;
       }
-    }
+      state = state.copyWith(busy: true, clearError: true);
+      try {
+        await action(backend, address).timeout(commandTimeout);
+      } catch (error) {
+        if (_isCurrent(generation)) {
+          _operationFailed(error);
+          if (error is TimeoutException) {
+            final nextGeneration = ++_generation;
+            _pendingCommands = 0;
+            _commandQueue = Future.value();
+            state = state.copyWith(connected: false, busy: false);
+            _scheduleDisposeBackend();
+            _scheduleReconnect(address, nextGeneration);
+          }
+        }
+      }
+    }).whenComplete(() {
+      if (_isCurrent(generation) && _pendingCommands > 0) _pendingCommands--;
+      if (_isCurrent(generation)) {
+        state = state.copyWith(busy: _commandInFlight);
+      }
+    });
+    _commandQueue = task.then((_) {}, onError: (Object _, StackTrace __) {});
+    return task;
   }
 
+  void clearError() => state = state.copyWith(clearError: true);
+
   void _operationFailed(Object error) {
+    debugPrint('Telephony operation failed (${error.runtimeType})');
     state = state.copyWith(
       busy: _commandInFlight,
-      error: error.toString().replaceFirst(
-        RegExp(r'^\w+(?:Exception|Error):\s*'),
-        '',
-      ),
+      error: _friendlyTelephonyError(error),
     );
   }
 
@@ -519,6 +637,17 @@ class CallStateNotifier extends Notifier<CallState> {
       }
     });
   }
+}
+
+String _friendlyTelephonyError(Object error) {
+  if (error is String) return error;
+  if (error is TimeoutException) {
+    return 'Telephony request timed out. Check your phone and retry.';
+  }
+  if (error is FormatException || error is ArgumentError) {
+    return 'Invalid phone number or tone input.';
+  }
+  return 'Unable to complete call action. Check phone connection and retry.';
 }
 
 CallStatus _mapStatus(PipeWireCallState status) => switch (status) {

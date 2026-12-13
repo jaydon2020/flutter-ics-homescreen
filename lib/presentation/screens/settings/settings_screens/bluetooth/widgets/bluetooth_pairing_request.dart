@@ -37,6 +37,16 @@ class _BluetoothPairingRequestState
     duration: const Duration(milliseconds: 240),
     reverseDuration: const Duration(milliseconds: 200),
   );
+  late final CurvedAnimation _curved = CurvedAnimation(
+    parent: _popupController,
+    curve: Curves.easeOutBack,
+    reverseCurve: Curves.easeInCubic,
+  );
+  late final CurvedAnimation _fade = CurvedAnimation(
+    parent: _popupController,
+    curve: Curves.easeOut,
+    reverseCurve: Curves.easeIn,
+  );
   bool _keyboardVisible = true;
   bool _dismissing = false;
   String? _inputError;
@@ -57,11 +67,13 @@ class _BluetoothPairingRequestState
           _dismissing = false;
           _popupController.value = 0;
         }
+        if (next != previous) {
+          _inputError = null;
+        }
         final isInput = next?.requestType == AgentRequestType.requestPinCode ||
             next?.requestType == AgentRequestType.requestPasskey;
         if (next != previous && isInput) {
           _controller.clear();
-          _inputError = null;
           _keyboardVisible = true;
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted && ref.read(bluetoothProvider).pairingRequest == next) {
@@ -73,18 +85,28 @@ class _BluetoothPairingRequestState
     );
   }
 
-  Future<void> _animateCancel(BluetoothNotifier notifier) async {
+  Future<void> _animateCancel(
+    BluetoothNotifier notifier,
+    BlueZAgentRequest request,
+  ) async {
     if (_dismissing) return;
     _dismissing = true;
     if (!MediaQuery.disableAnimationsOf(context)) {
       await _popupController.reverse();
     }
-    if (!mounted) return;
+    if (!mounted ||
+        !_dismissing ||
+        ref.read(bluetoothProvider).pairingRequest?.requestId !=
+            request.requestId) {
+      return;
+    }
     await notifier.respondToPairing(accepted: false);
   }
 
   @override
   void dispose() {
+    _curved.dispose();
+    _fade.dispose();
     _popupController.dispose();
     _inputFocus.dispose();
     _pairingFocus.dispose();
@@ -109,17 +131,6 @@ class _BluetoothPairingRequestState
         request.requestType == AgentRequestType.requestPasskey;
     final code = _pairingCode(request);
 
-    final curved = CurvedAnimation(
-      parent: _popupController,
-      curve: Curves.easeOutBack,
-      reverseCurve: Curves.easeInCubic,
-    );
-    final fade = CurvedAnimation(
-      parent: _popupController,
-      curve: Curves.easeOut,
-      reverseCurve: Curves.easeIn,
-    );
-
     return Positioned.fill(
       child: BlockSemantics(
         child: Semantics(
@@ -128,7 +139,7 @@ class _BluetoothPairingRequestState
           namesRoute: true,
           label: 'Bluetooth pairing request',
           child: FadeTransition(
-            opacity: fade,
+            opacity: _fade,
             child: BackdropFilter(
               filter: ImageFilter.blur(sigmaX: 7, sigmaY: 7),
               child: FocusScope(
@@ -145,10 +156,10 @@ class _BluetoothPairingRequestState
                             position: Tween<Offset>(
                               begin: const Offset(0, 0.06),
                               end: Offset.zero,
-                            ).animate(fade),
+                            ).animate(_fade),
                             child: ScaleTransition(
                               scale: Tween<double>(begin: 0.90, end: 1.0)
-                                  .animate(curved),
+                                  .animate(_curved),
                               child: BluetoothDialog(
                   key: ValueKey(request.devicePath),
                   title: 'Pairing Request',
@@ -181,7 +192,7 @@ class _BluetoothPairingRequestState
                       else if (code != null)
                         _PairingCodeCard(code: code),
 
-                      if (_inputError != null) ...[
+                      if (isInput && _inputError != null) ...[
                         const SizedBox(height: 12),
                         Semantics(
                           liveRegion: true,
@@ -201,7 +212,9 @@ class _BluetoothPairingRequestState
                                 : 'Enter your device’s numeric pairing PIN.'
                             : code == null
                                 ? 'Allow this device to pair?'
-                                : 'Confirm this code matches your device.',
+                                : !request.needsResponse
+                                    ? 'Enter this code on your device.'
+                                    : 'Confirm this code matches your device.',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           color: AGLDemoColors.periwinkleColor,
@@ -212,24 +225,26 @@ class _BluetoothPairingRequestState
                     ],
                   ),
                   cancelLabel: 'Cancel',
-                  onCancel: () => _animateCancel(notifier),
-                  confirmLabel: 'Confirm',
-                  onConfirm: () {
-                    if (_dismissing) return;
-                    final error = pairingInputError(
-                        request.requestType, _controller.text);
-                    if (error != null) {
-                      setState(() {
-                        _inputError = error;
-                        _keyboardVisible = true;
-                      });
-                      _inputFocus.requestFocus();
-                      return;
-                    }
-                    notifier.respondToPairing(
-                        accepted: true,
-                        response: isInput ? _controller.text : null);
-                  },
+                  onCancel: () => _animateCancel(notifier, request),
+                  confirmLabel: request.needsResponse ? 'Confirm' : null,
+                  onConfirm: request.needsResponse
+                      ? () {
+                          if (_dismissing) return;
+                          final error = pairingInputError(
+                              request.requestType, _controller.text);
+                          if (error != null) {
+                            setState(() {
+                              _inputError = error;
+                              _keyboardVisible = true;
+                            });
+                            _inputFocus.requestFocus();
+                            return;
+                          }
+                          notifier.respondToPairing(
+                              accepted: true,
+                              response: isInput ? _controller.text : null);
+                        }
+                      : null,
                 ),
                             ),
                           ),
