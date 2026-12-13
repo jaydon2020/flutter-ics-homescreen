@@ -9,6 +9,19 @@ import 'package:flutter_ics_homescreen/export.dart';
 
 enum BluetoothOperation { connecting, disconnecting, removing }
 
+String? pairingInputError(AgentRequestType type, String input) {
+  if (type == AgentRequestType.requestPinCode) {
+    if (!RegExp(r'^[0-9]{1,16}$').hasMatch(input)) {
+      return 'Enter a numeric PIN of 1–16 digits.';
+    }
+  } else if (type == AgentRequestType.requestPasskey) {
+    if (!RegExp(r'^[0-9]{1,6}$').hasMatch(input)) {
+      return 'Enter the passkey shown on your device (up to 6 digits).';
+    }
+  }
+  return null;
+}
+
 const maxPairedBluetoothDevices = 10;
 const bluetoothA2dpSourceUuid = '0000110a-0000-1000-8000-00805f9b34fb';
 const bluetoothAvrcpUuid = '0000110e-0000-1000-8000-00805f9b34fb';
@@ -98,6 +111,8 @@ Future<bool> _waitForBlueZConnection(BlueZDevice device) async {
         .timeout(const Duration(seconds: 10));
   } on TimeoutException {
     // The final property check below remains authoritative.
+  } on StateError {
+    // Device properties stream closed before reporting connected.
   }
   return device.connected;
 }
@@ -135,6 +150,17 @@ class BluetoothState {
   final String? disconnectingAddress;
   final BluetoothOperation? operation;
   final BlueZAgentRequest? pairingRequest;
+
+  /// A pairing link is temporary; consumers must wait for connection completion.
+  BlueZDevice? get connectedPhone => devices
+      .where((device) =>
+          device.paired &&
+          device.connected &&
+          bluetoothDeviceIsSupported(device) &&
+          device.address != busyAddress &&
+          device.address != disconnectingAddress &&
+          device.objectPath != pairingRequest?.devicePath)
+      .firstOrNull;
 
   bool get pairingLimitReached =>
       bluetoothPairingLimitReached(devices.where((d) => d.paired).length);
@@ -386,12 +412,12 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
         !wasConnected &&
         state.pairingRequest == null &&
         state.busyAddress != device.address) {
+      // Incoming pairing establishes its link before BlueZ asks the agent for a code.
+      if (state.scanning && !device.paired) return;
       if (!device.paired ||
           !device.trusted ||
           !bluetoothDeviceIsSupported(device)) {
-        debugPrint(
-          'Bluetooth: Disconnecting untrusted external connection from ${device.address}',
-        );
+        debugPrint('Bluetooth: Disconnecting untrusted external connection');
         unawaited(_rejectExternalConnection(device));
         return;
       }
@@ -399,6 +425,7 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
       if (current != null) {
         unawaited(_rejectExternalConnection(device));
       } else {
+        unawaited(_ensureHandsFreeProfile(device));
         unawaited(_updateDeviceBlocks(device));
       }
     } else if (!device.connected &&
@@ -580,8 +607,10 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
       _devices[device.address] = device;
       _publishDevices();
 
+      if (_disposed) return false;
       if (ref.read(appProvider) == AppState.bluetoothScan) {
         await exitScanMode();
+        if (_disposed) return false;
         ref.read(appProvider.notifier).replace(AppState.bluetooth);
         leftScanPage = true;
       }
@@ -589,6 +618,7 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
       // Pairing may establish a temporary connection. Reset it so every
       // successful pairing follows the same explicit connection sequence.
       if (device.connected) await _disconnectDevice(device);
+      if (_disposed) return false;
       if (current?.connected ?? false) {
         _updateState(
           (state) => state.copyWith(
@@ -596,14 +626,18 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
           ),
         );
         await _disconnectDevice(current!);
+        if (_disposed) return false;
         _updateState(
           (state) => state.copyWith(clearDisconnectingAddress: true),
         );
       }
       if (!device.connected) await connectBlueZDevice(device);
+      if (_disposed) return false;
       _connectedAddresses.add(device.address);
       await _ensureHandsFreeProfile(device);
+      if (_disposed) return false;
       await _applyDeviceBlocks(device);
+      if (_disposed) return false;
       _publishDevices();
       return true;
     } catch (e) {
@@ -686,7 +720,8 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
       }
       _publishDevices();
     } catch (e) {
-      _reportError('Unable to remove ${bluetoothDeviceName(device)}: $e');
+      debugPrint('Bluetooth: Unable to remove device (${e.runtimeType})');
+      _reportError('Unable to remove Bluetooth device.');
     } finally {
       _updateState((state) => state.copyWith(clearBusyAddress: true));
     }
@@ -700,6 +735,11 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
   }) async {
     final request = state.pairingRequest;
     if (request == null) return;
+    if (accepted &&
+        pairingInputError(request.requestType, response ?? '') != null) {
+      _reportError('Invalid pairing input');
+      return;
+    }
 
     final device = _deviceForPath(request.devicePath);
     debugPrint(
@@ -799,7 +839,10 @@ class BluetoothNotifier extends Notifier<BluetoothState> {
     try {
       await connectBlueZProfile(device, bluetoothHfpAudioGatewayUuid);
     } catch (error) {
-      _reportError('Unable to connect HFP for ${device.address}: $error');
+      debugPrint(
+        'Bluetooth: Unable to connect HFP (${error.runtimeType})',
+      );
+      _reportError('Unable to connect Hands-Free audio profile.');
     }
   }
 

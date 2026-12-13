@@ -1,6 +1,7 @@
 import 'package:flutter_ics_homescreen/export.dart';
 
 import '../../common_widget/voice_assistant_button.dart';
+import '../settings/settings_screens/bluetooth/widgets/bluetooth_pairing_request.dart';
 // import 'package:media_kit_video/media_kit_video.dart';
 
 // Both backgrounds are authored at the 1080x1920 design resolution. They are
@@ -95,10 +96,15 @@ class HomeScreenState extends ConsumerState<HomeScreen> {
               ),
             const IncomingCallOverlay(),
             const OngoingCallOverlay(),
+            const BluetoothPairingRequest(),
           ],
         ),
         bottomNavigationBar:
-            appState == AppState.splash ? null : const CustomBottomBar(),
+            appState == AppState.splash ||
+                    ref.watch(bluetoothProvider.select(
+                        (state) => state.pairingRequest)) != null
+                ? null
+                : const CustomBottomBar(),
       );
     });
   }

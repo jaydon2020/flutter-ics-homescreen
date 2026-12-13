@@ -77,9 +77,11 @@ class BluetoothDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 680,
-      decoration: BoxDecoration(
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 680),
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
         // ponytail: one-pixel gradient border, same as before
         gradient: LinearGradient(
           colors: [
@@ -123,6 +125,7 @@ class BluetoothDialog extends StatelessWidget {
           ],
         ),
       ),
+      ),
     );
   }
 }
@@ -162,12 +165,17 @@ class _DialogHeader extends StatelessWidget {
             size: 36,
           ),
           const SizedBox(width: 14),
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 36,
-              fontWeight: FontWeight.w500,
-              color: Colors.white,
+          Flexible(
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 36,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white,
+                ),
+              ),
             ),
           ),
         ],
@@ -176,10 +184,7 @@ class _DialogHeader extends StatelessWidget {
   }
 }
 
-/// Button bar following native dialog conventions:
-///  - Cancel: outline style (secondary action, left)
-///  - Confirm: filled primary (primary action, right)
-///  - Android places the affirmative action on the right
+/// Button bar matching the Time screen's AGL gradient Confirm/Cancel buttons.
 class _DialogActions extends StatelessWidget {
   const _DialogActions({
     required this.cancelLabel,
@@ -208,21 +213,17 @@ class _DialogActions extends StatelessWidget {
       child: Row(
         children: [
           if (cancelLabel != null) ...[
-            // Cancel — outline button (secondary, Android convention)
             Expanded(
-              child: _OutlineButton(
+              child: _TimeStyleButton(
                 label: cancelLabel!,
-                onTap: onCancel ?? () {},
+                onTap: onCancel,
               ),
             ),
             const SizedBox(width: 20),
           ],
-          // Confirm — filled primary button (affirmative, right side)
           Expanded(
-            child: GenericButton(
-              height: 80,
-              width: double.infinity,
-              text: confirmLabel,
+            child: _TimeStyleButton(
+              label: confirmLabel,
               onTap: onConfirm,
             ),
           ),
@@ -232,35 +233,56 @@ class _DialogActions extends StatelessWidget {
   }
 }
 
-/// Outline-style button for secondary/cancel actions. Provides visual
-/// asymmetry between cancel and confirm, matching native dialog convention
-/// where the destructive/dismissive action is visually lighter.
-class _OutlineButton extends StatelessWidget {
-  const _OutlineButton({required this.label, required this.onTap});
+class _TimeStyleButton extends StatelessWidget {
+  const _TimeStyleButton({required this.label, required this.onTap});
 
   final String label;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 80,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: AGLDemoColors.periwinkleColor.withValues(alpha: 0.35),
-            width: 1,
-          ),
-          borderRadius: BorderRadius.circular(4),
-          color: Colors.white.withValues(alpha: 0.04),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: AGLDemoColors.periwinkleColor,
-            fontSize: 40,
+    return Semantics(
+      button: true,
+      enabled: onTap != null,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(3),
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 80),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.7),
+                  blurRadius: 1.5,
+                  offset: const Offset(1, 2),
+                ),
+              ],
+              gradient: LinearGradient(colors: [
+                AGLDemoColors.resolutionBlueColor,
+                AGLDemoColors.neonBlueColor.withValues(alpha: 0.15),
+              ]),
+              borderRadius: BorderRadius.circular(3),
+              border: Border.all(
+                color: AGLDemoColors.neonBlueColor.withValues(alpha: 0.20),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AGLDemoColors.periwinkleColor,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 40,
+                  letterSpacing: 0.4,
+                ),
+              ),
+            ),
           ),
         ),
       ),
