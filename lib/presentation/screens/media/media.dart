@@ -67,7 +67,8 @@ class _MediaState extends ConsumerState<Media> {
     if (navState == MediaNavState.fm) {
       ref.read(playControllerProvider).setSource(PlaySource.radio);
     } else if (currentSource == PlaySource.radio ||
-        currentSource == PlaySource.none) {
+        currentSource == PlaySource.none ||
+        ref.read(mediaSourceTabProvider) == MediaSourceTab.bluetooth) {
       _setSelectedMediaSource();
     }
   }

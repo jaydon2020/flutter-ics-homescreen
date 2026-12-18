@@ -128,40 +128,43 @@ class _MediaPlayerControlsDetailsState
                 shadows: [Helpers.dropShadowRegular]),
           ),
         ),
-        Row(
-          children: [
-            InkWell(
-                customBorder: const CircleBorder(),
-                onTap: enabled
-                    ? () => widget.bluetooth
-                        ? ref
-                            .read(bluetoothMediaProvider.notifier)
-                            .toggleShuffle()
-                        : setState(
-                            () => isShuffleEnabled = !isShuffleEnabled)
-                    : null,
-                child: Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: SvgPicture.asset(
-                      "assets/${shuffleEnabled ? "ShufflePressed.svg" : "Shuffle.svg"}",
-                      width: 48,
-                    ))),
-            InkWell(
-                customBorder: const CircleBorder(),
-                onTap: enabled
-                    ? () => widget.bluetooth
-                        ? ref
-                            .read(bluetoothMediaProvider.notifier)
-                            .toggleRepeat()
-                        : setState(() => isRepeatEnabled = !isRepeatEnabled)
-                    : null,
-                child: Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: SvgPicture.asset(
-                      "assets/${repeatEnabled ? "RepeatPressed.svg" : "Repeat.svg"}",
-                      width: 48,
-                    ))),
-          ],
+        Opacity(
+          opacity: enabled ? 1.0 : 0.35,
+          child: Row(
+            children: [
+              InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: enabled
+                      ? () => widget.bluetooth
+                          ? ref
+                              .read(bluetoothMediaProvider.notifier)
+                              .toggleShuffle()
+                          : setState(
+                              () => isShuffleEnabled = !isShuffleEnabled)
+                      : null,
+                  child: Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: SvgPicture.asset(
+                        "assets/${shuffleEnabled ? "ShufflePressed.svg" : "Shuffle.svg"}",
+                        width: 48,
+                      ))),
+              InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: enabled
+                      ? () => widget.bluetooth
+                          ? ref
+                              .read(bluetoothMediaProvider.notifier)
+                              .toggleRepeat()
+                          : setState(() => isRepeatEnabled = !isRepeatEnabled)
+                      : null,
+                  child: Padding(
+                      padding: const EdgeInsets.all(8.0),
+                      child: SvgPicture.asset(
+                        "assets/${repeatEnabled ? "RepeatPressed.svg" : "Repeat.svg"}",
+                        width: 48,
+                      ))),
+            ],
+          ),
         )
       ],
     );
@@ -234,20 +237,20 @@ class MediaPlayerControlsSlider extends ConsumerWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             SizedBox(
-                width: 80,
                 height: 40,
                 child: Text(
                   songPositionString,
+                  maxLines: 1,
                   style: TextStyle(
                       color: Colors.white,
                       fontSize: 26,
                       shadows: [Helpers.dropShadowRegular]),
                 )),
             SizedBox(
-                width: 80,
                 height: 40,
                 child: Text(
                   songLengthString,
+                  maxLines: 1,
                   style: TextStyle(
                       color: Colors.white,
                       fontSize: 26,
@@ -289,73 +292,82 @@ class _MediaPlayerControlsActionsState
             PlayState.playing;
     final enabled = bluetoothMedia?.connected ?? true;
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        InkWell(
-            customBorder: const CircleBorder(),
-            onTap: enabled
-                ? () => widget.bluetooth
-                    ? ref.read(bluetoothMediaProvider.notifier).previous()
-                    : ref.read(mpdClientProvider).previous()
-                : null,
-            child: Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: SvgPicture.asset(
-                "assets/SkipPrevious.svg",
-                width: 48,
-              ),
-            )),
-        SizedBox(
-          width: widget.bluetooth ? 48 : 120,
-        ),
-        InkWell(
-            customBorder: const CircleBorder(),
-            onTap: enabled
-                ? () => widget.bluetooth
-                    ? ref.read(bluetoothMediaProvider.notifier).playPause()
-                    : isPlaying
-                        ? ref.read(mpdClientProvider).pause()
-                        : ref.read(mpdClientProvider).play()
-                : null,
-            onTapDown:
-                enabled ? (details) => setState(() => isPressed = true) : null,
-            onTapUp:
-                enabled ? (details) => setState(() => isPressed = false) : null,
-            onTapCancel:
-                enabled ? () => setState(() => isPressed = false) : null,
-            child: Container(
-              width: 64,
-              height: 64,
-              decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color:
-                      isPressed ? Colors.white : AGLDemoColors.periwinkleColor,
-                  boxShadow: [Helpers.boxDropShadowRegular]),
-              child: Icon(
-                isPlaying ? Icons.pause : Icons.play_arrow,
-                color: AGLDemoColors.resolutionBlueColor,
-                size: 60,
-              ),
-            )),
-        SizedBox(
-          width: widget.bluetooth ? 48 : 120,
-        ),
-        InkWell(
-            customBorder: const CircleBorder(),
-            onTap: enabled
-                ? () => widget.bluetooth
-                    ? ref.read(bluetoothMediaProvider.notifier).next()
-                    : ref.read(mpdClientProvider).next()
-                : null,
-            child: Padding(
-              padding: const EdgeInsets.all(8.0),
-              child: SvgPicture.asset(
-                "assets/SkipNext.svg",
-                width: 48,
-              ),
-            )),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final buttonSpacing = constraints.maxWidth >= 460 ? 120.0 : 48.0;
+        return Opacity(
+          opacity: enabled ? 1.0 : 0.35,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: enabled
+                      ? () => widget.bluetooth
+                          ? ref.read(bluetoothMediaProvider.notifier).previous()
+                          : ref.read(mpdClientProvider).previous()
+                      : null,
+                  child: Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: SvgPicture.asset(
+                      "assets/SkipPrevious.svg",
+                      width: 48,
+                    ),
+                  )),
+              SizedBox(width: buttonSpacing),
+              InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: enabled
+                      ? () => widget.bluetooth
+                          ? ref
+                              .read(bluetoothMediaProvider.notifier)
+                              .playPause()
+                          : isPlaying
+                              ? ref.read(mpdClientProvider).pause()
+                              : ref.read(mpdClientProvider).play()
+                      : null,
+                  onTapDown: enabled
+                      ? (details) => setState(() => isPressed = true)
+                      : null,
+                  onTapUp: enabled
+                      ? (details) => setState(() => isPressed = false)
+                      : null,
+                  onTapCancel:
+                      enabled ? () => setState(() => isPressed = false) : null,
+                  child: Container(
+                    width: 64,
+                    height: 64,
+                    decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isPressed
+                            ? Colors.white
+                            : AGLDemoColors.periwinkleColor,
+                        boxShadow: [Helpers.boxDropShadowRegular]),
+                    child: Icon(
+                      isPlaying ? Icons.pause : Icons.play_arrow,
+                      color: AGLDemoColors.resolutionBlueColor,
+                      size: 60,
+                    ),
+                  )),
+              SizedBox(width: buttonSpacing),
+              InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: enabled
+                      ? () => widget.bluetooth
+                          ? ref.read(bluetoothMediaProvider.notifier).next()
+                          : ref.read(mpdClientProvider).next()
+                      : null,
+                  child: Padding(
+                    padding: const EdgeInsets.all(8.0),
+                    child: SvgPicture.asset(
+                      "assets/SkipNext.svg",
+                      width: 48,
+                    ),
+                  )),
+            ],
+          ),
+        );
+      },
     );
   }
 }

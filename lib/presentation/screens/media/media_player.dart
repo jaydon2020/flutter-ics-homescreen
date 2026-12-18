@@ -19,13 +19,26 @@ class MediaPlayer extends ConsumerStatefulWidget {
 
 class _MediaPlayerState extends ConsumerState<MediaPlayer> {
   static const navItems = ['USB', 'SD', 'Bluetooth'];
-  bool _autoSelectBluetooth = true;
   Uint8List? _displayedCoverArt;
   int _coverArtRequest = 0;
 
   @override
   void initState() {
     super.initState();
+    ref.listenManual<MediaSourceTab>(
+      mediaSourceTabProvider,
+      (previous, next) {
+        if (next == MediaSourceTab.bluetooth &&
+            previous != MediaSourceTab.bluetooth) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted &&
+                ref.read(mediaSourceTabProvider) == MediaSourceTab.bluetooth) {
+              _activateSource(MediaSourceTab.bluetooth);
+            }
+          });
+        }
+      },
+    );
     ref.listenManual<({bool available, bool connected})>(
       bluetoothMediaProvider.select(
         (state) => (available: state.available, connected: state.connected),
@@ -38,7 +51,7 @@ class _MediaPlayerState extends ConsumerState<MediaPlayer> {
                   ref.read(bluetoothMediaProvider).available &&
                   ref.read(mediaSourceTabProvider) ==
                       MediaSourceTab.bluetooth) {
-                _selectSource('Bluetooth');
+                _activateSource(MediaSourceTab.bluetooth);
               }
             });
           }
@@ -50,17 +63,6 @@ class _MediaPlayerState extends ConsumerState<MediaPlayer> {
           _queueCoverArt(null);
         } else if (previous?.connected != true) {
           _queueCoverArt(ref.read(bluetoothMediaProvider).coverArt);
-        }
-        if (next.connected &&
-            previous != null &&
-            !previous.connected &&
-            _autoSelectBluetooth &&
-            mounted) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _autoSelectBluetooth) {
-              _selectSource('Bluetooth', automatic: true);
-            }
-          });
         }
       },
       fireImmediately: true,
@@ -103,23 +105,27 @@ class _MediaPlayerState extends ConsumerState<MediaPlayer> {
     }
   }
 
-  void _selectSource(String source, {bool automatic = false}) {
-    if (!automatic) _autoSelectBluetooth = false;
+  void _activateSource(MediaSourceTab tab) {
+    if (tab == MediaSourceTab.bluetooth &&
+        ref.read(bluetoothMediaProvider).available) {
+      ref.read(mpdClientProvider).pause();
+      ref.read(playControllerProvider).setSource(PlaySource.bluetooth);
+    } else {
+      if (tab != MediaSourceTab.bluetooth) {
+        ref.read(bluetoothMediaProvider.notifier).pause();
+      }
+      ref.read(playControllerProvider).setSource(PlaySource.media);
+    }
+  }
+
+  void _selectSource(String source) {
     final tab = switch (source) {
       'SD' => MediaSourceTab.sd,
       'Bluetooth' => MediaSourceTab.bluetooth,
       _ => MediaSourceTab.usb,
     };
-    ref.read(mediaSourceTabProvider.notifier).set(tab);
-    if (source == 'Bluetooth' && ref.read(bluetoothMediaProvider).available) {
-      ref.read(mpdClientProvider).pause();
-      ref.read(playControllerProvider).setSource(PlaySource.bluetooth);
-    } else {
-      if (source != 'Bluetooth') {
-        ref.read(bluetoothMediaProvider.notifier).pause();
-      }
-      ref.read(playControllerProvider).setSource(PlaySource.media);
-    }
+    ref.read(mediaSourceTabProvider.notifier).set(tab, manual: true);
+    _activateSource(tab);
   }
 
   @override
@@ -186,17 +192,23 @@ class _MediaPlayerState extends ConsumerState<MediaPlayer> {
             child: LayoutBuilder(
               builder: (context, constraints) {
                 if (constraints.maxHeight > constraints.maxWidth) {
+                  final portraitArtSize = (constraints.maxHeight * 0.28)
+                      .clamp(160.0, albumArtSize)
+                      .toDouble();
+                  final portraitArtGap = (constraints.maxHeight * 0.03)
+                      .clamp(12.0, 40.0)
+                      .toDouble();
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Center(
                         child: _buildCoverArt(
                           art,
-                          albumArtSize,
+                          portraitArtSize,
                           faded: coverArtFaded,
                         ),
                       ),
-                      const SizedBox(height: 40),
+                      SizedBox(height: portraitArtGap),
                       const MediaPlayerControls(bluetooth: true),
                       const SizedBox(height: 12),
                       _BluetoothMediaHeader(
@@ -508,7 +520,7 @@ class _BluetoothMediaItemListState
           builder: (context, constraints) => RawScrollbar(
             controller: _scrollController,
             thickness: 32,
-            thumbVisibility: items.length * 100 > constraints.maxHeight,
+            thumbVisibility: items.length * 108 > constraints.maxHeight,
             interactive: true,
             thumbColor: AGLDemoColors.periwinkleColor,
             radius: const Radius.circular(10),
@@ -569,7 +581,7 @@ class _BluetoothMediaRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(right: 44),
       child: Ink(
-        height: 92,
+        height: 100,
         decoration: BoxDecoration(
           border: item.isPlaying
               ? const Border(left: BorderSide(color: Colors.white, width: 4))
@@ -599,8 +611,8 @@ class _BluetoothMediaRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 40,
-                        height: 1.2,
+                        fontSize: 36,
+                        height: 1.15,
                         shadows: [Helpers.dropShadowRegular],
                       ),
                     ),
