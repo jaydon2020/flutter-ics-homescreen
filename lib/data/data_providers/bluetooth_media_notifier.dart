@@ -152,6 +152,7 @@ class BluetoothMediaState {
     bool? shuffleEnabled,
     bool? repeatEnabled,
     Uint8List? coverArt,
+    bool clearCoverArt = false,
     bool? coverArtLoading,
     String? currentItemPath,
     List<BluetoothMediaItem>? mediaItems,
@@ -168,7 +169,7 @@ class BluetoothMediaState {
       playState: playState ?? this.playState,
       shuffleEnabled: shuffleEnabled ?? this.shuffleEnabled,
       repeatEnabled: repeatEnabled ?? this.repeatEnabled,
-      coverArt: coverArt ?? this.coverArt,
+      coverArt: clearCoverArt ? null : (coverArt ?? this.coverArt),
       coverArtLoading: coverArtLoading ?? this.coverArtLoading,
       currentItemPath: currentItemPath ?? this.currentItemPath,
       mediaItems: mediaItems ?? this.mediaItems,
@@ -179,6 +180,7 @@ class BluetoothMediaState {
 class BluetoothMediaNotifier extends Notifier<BluetoothMediaState> {
   @override
   BluetoothMediaState build() {
+    _disposed = false;
     ref.onDispose(_disposeResources);
     _enableCoverArtNative = ref.read(appConfigProvider).enableCoverArtNative;
     unawaited(_initialize());
@@ -206,7 +208,7 @@ class BluetoothMediaNotifier extends Notifier<BluetoothMediaState> {
   Future<void> _playbackCommands = Future<void>.value();
   int _playbackCommandGeneration = 0;
   bool _disposed = false;
-  late final bool _enableCoverArtNative;
+  late bool _enableCoverArtNative;
   Directory? _coverArtDirectory;
 
   Future<void> _initialize() async {
@@ -497,17 +499,26 @@ class BluetoothMediaNotifier extends Notifier<BluetoothMediaState> {
       return;
     }
 
-    final currentPlayerPath = _player?.objectPath;
+    final previousPlayer = _player;
+    final currentPlayerPath = previousPlayer?.objectPath;
     _player =
         players.where((player) => player.status == 'playing').firstOrNull ??
         players
             .where((player) => player.objectPath == currentPlayerPath)
             .firstOrNull ??
         players.first;
-    final playerChanged = currentPlayerPath != _player!.objectPath;
+    final playerChanged = !identical(previousPlayer, _player);
     if (playerChanged) {
       _listedFolderPaths.clear();
       _refreshedItemPaths.clear();
+      _coverArtKey = null;
+      _coverArtRequestedKey = null;
+      _coverArtRetryTimer?.cancel();
+      _coverArtRetryTimer = null;
+      _coverArtRetryCount = 0;
+      _updateState(
+        (state) => state.copyWith(clearCoverArt: true, coverArtLoading: false),
+      );
     }
 
     final transports = client.transports
@@ -533,14 +544,18 @@ class BluetoothMediaNotifier extends Notifier<BluetoothMediaState> {
   }
 
   void _publish(BluezMediaPlayer player) {
-    if (_disposed || player.objectPath != _player?.objectPath) return;
+    if (_disposed || player.isDisposed || !identical(player, _player)) return;
 
     final track = parseBluetoothTrack(player.track);
     final transport = _transport;
-    final canLoadCoverArt = _enableCoverArtNative
-        ? player.obexPort != 0 &&
-              (player.imageHandle.isNotEmpty || track.itemPath.isNotEmpty)
-        : track.itemPath.isNotEmpty;
+    // An idle A2DP transport is still connected; "active" only means that it
+    // is currently streaming audio.
+    final connected = transport != null;
+    final canLoadCoverArt = connected &&
+        (_enableCoverArtNative
+            ? player.obexPort != 0 &&
+                  (player.imageHandle.isNotEmpty || track.itemPath.isNotEmpty)
+            : track.itemPath.isNotEmpty);
     final coverArtKey = canLoadCoverArt
         ? '${player.objectPath}\u001f${player.imageHandle}\u001f${track.itemPath}'
         : null;
@@ -554,15 +569,15 @@ class BluetoothMediaNotifier extends Notifier<BluetoothMediaState> {
         coverArtKey != null &&
         (_coverArtRequestedKey != coverArtKey ||
             _coverArtLoading ||
-            _coverArtPending);
-    // An idle A2DP transport is still connected; "active" only means that it
-    // is currently streaming audio.
-    final connected = transport != null;
-    final playState = switch (player.status.toLowerCase()) {
-      'playing' => PlayState.playing,
-      'paused' => PlayState.paused,
-      _ => PlayState.stopped,
-    };
+            _coverArtPending ||
+            _coverArtRetryTimer != null);
+    final playState = !connected
+        ? PlayState.stopped
+        : switch (player.status.toLowerCase()) {
+            'playing' => PlayState.playing,
+            'paused' => PlayState.paused,
+            _ => PlayState.stopped,
+          };
 
     _updateState(
       (state) => BluetoothMediaState(
@@ -581,8 +596,8 @@ class BluetoothMediaNotifier extends Notifier<BluetoothMediaState> {
         coverArt: coverArtKey == null ? null : state.coverArt,
         coverArtLoading: loadingCoverArt,
         currentItemPath: track.itemPath,
-        // Keep the current item list; _syncItems() updates it independently.
-        mediaItems: state.mediaItems,
+        // Keep the current item list while connected; clear when disconnected.
+        mediaItems: connected ? state.mediaItems : const [],
       ),
     );
     _updatePositionRefresh(connected && playState == PlayState.playing);
@@ -703,6 +718,10 @@ class BluetoothMediaNotifier extends Notifier<BluetoothMediaState> {
           );
         } else {
           _logError('Bluetooth cover art is unavailable', error);
+          _updateState(
+            (state) =>
+                state.copyWith(clearCoverArt: true, coverArtLoading: false),
+          );
         }
       }
     } finally {
@@ -714,7 +733,9 @@ class BluetoothMediaNotifier extends Notifier<BluetoothMediaState> {
         if (player != null && coverArtKey != null) {
           _startCoverArtLoad(player, coverArtKey);
         }
-      } else if (!_disposed && state.coverArtLoading) {
+      } else if (!_disposed &&
+          state.coverArtLoading &&
+          _coverArtRetryTimer == null) {
         _updateState((state) => state.copyWith(coverArtLoading: false));
       }
     }
@@ -728,7 +749,7 @@ class BluetoothMediaNotifier extends Notifier<BluetoothMediaState> {
 
   void _queuePlayback(bool playing) {
     final player = _player;
-    if (player == null) return;
+    if (_disposed || player == null || player.isDisposed) return;
     final generation = ++_playbackCommandGeneration;
     _setPlayState(playing ? PlayState.playing : PlayState.paused);
     _playbackCommands = _playbackCommands.then(
@@ -741,20 +762,31 @@ class BluetoothMediaNotifier extends Notifier<BluetoothMediaState> {
     bool playing,
     int generation,
   ) async {
-    if (_disposed || player.objectPath != _player?.objectPath) return;
+    if (_disposed ||
+        player.isDisposed ||
+        !identical(player, _player) ||
+        generation != _playbackCommandGeneration) {
+      return;
+    }
     try {
       if (playing) {
         await player.play();
       } else {
         await player.pause();
       }
-      if (_disposed || player.objectPath != _player?.objectPath) return;
+      if (_disposed ||
+          player.isDisposed ||
+          !identical(player, _player) ||
+          generation != _playbackCommandGeneration) {
+        return;
+      }
       await player.refresh();
       if (generation == _playbackCommandGeneration) _publish(player);
     } catch (error) {
       if (!_disposed &&
           generation == _playbackCommandGeneration &&
-          player.objectPath == _player?.objectPath) {
+          !player.isDisposed &&
+          identical(player, _player)) {
         try {
           await player.refresh();
           _publish(player);
@@ -775,12 +807,20 @@ class BluetoothMediaNotifier extends Notifier<BluetoothMediaState> {
   void playItem(String objectPath) {
     final client = _client;
     final player = _player;
-    if (client == null || player == null || _disposed || _playingItem) return;
+    if (client == null ||
+        player == null ||
+        player.isDisposed ||
+        _disposed ||
+        _playingItem) {
+      return;
+    }
     _playingItem = true;
     unawaited(() async {
       try {
         await client.playItem(objectPath);
-        if (_disposed || player.objectPath != _player?.objectPath) return;
+        if (_disposed || player.isDisposed || !identical(player, _player)) {
+          return;
+        }
         await player.refresh();
         _publish(player);
       } catch (error) {
@@ -811,10 +851,10 @@ class BluetoothMediaNotifier extends Notifier<BluetoothMediaState> {
     Future<void> Function(BluezMediaPlayer player) command,
   ) async {
     final player = _player;
-    if (player == null) return;
+    if (_disposed || player == null || player.isDisposed) return;
     try {
       await command(player);
-      if (_disposed || player.objectPath != _player?.objectPath) return;
+      if (_disposed || player.isDisposed || !identical(player, _player)) return;
       await player.refresh();
       _publish(player);
     } catch (error) {
@@ -850,6 +890,8 @@ class BluetoothMediaNotifier extends Notifier<BluetoothMediaState> {
     _playingItem = false;
     _stopPositionRefresh();
     _cancelSubscriptions();
+    _player = null;
+    _transport = null;
     _listedFolderPaths.clear();
     _refreshedItemPaths.clear();
     final client = _client;

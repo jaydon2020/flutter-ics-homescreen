@@ -19,13 +19,26 @@ class MediaPlayer extends ConsumerStatefulWidget {
 
 class _MediaPlayerState extends ConsumerState<MediaPlayer> {
   static const navItems = ['USB', 'SD', 'Bluetooth'];
-  bool _autoSelectBluetooth = true;
   Uint8List? _displayedCoverArt;
   int _coverArtRequest = 0;
 
   @override
   void initState() {
     super.initState();
+    ref.listenManual<MediaSourceTab>(
+      mediaSourceTabProvider,
+      (previous, next) {
+        if (next == MediaSourceTab.bluetooth &&
+            previous != MediaSourceTab.bluetooth) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted &&
+                ref.read(mediaSourceTabProvider) == MediaSourceTab.bluetooth) {
+              _activateSource(MediaSourceTab.bluetooth);
+            }
+          });
+        }
+      },
+    );
     ref.listenManual<({bool available, bool connected})>(
       bluetoothMediaProvider.select(
         (state) => (available: state.available, connected: state.connected),
@@ -38,7 +51,7 @@ class _MediaPlayerState extends ConsumerState<MediaPlayer> {
                   ref.read(bluetoothMediaProvider).available &&
                   ref.read(mediaSourceTabProvider) ==
                       MediaSourceTab.bluetooth) {
-                _selectSource('Bluetooth');
+                _activateSource(MediaSourceTab.bluetooth);
               }
             });
           }
@@ -50,17 +63,6 @@ class _MediaPlayerState extends ConsumerState<MediaPlayer> {
           _queueCoverArt(null);
         } else if (previous?.connected != true) {
           _queueCoverArt(ref.read(bluetoothMediaProvider).coverArt);
-        }
-        if (next.connected &&
-            previous != null &&
-            !previous.connected &&
-            _autoSelectBluetooth &&
-            mounted) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && _autoSelectBluetooth) {
-              _selectSource('Bluetooth', automatic: true);
-            }
-          });
         }
       },
       fireImmediately: true,
@@ -103,23 +105,27 @@ class _MediaPlayerState extends ConsumerState<MediaPlayer> {
     }
   }
 
-  void _selectSource(String source, {bool automatic = false}) {
-    if (!automatic) _autoSelectBluetooth = false;
+  void _activateSource(MediaSourceTab tab) {
+    if (tab == MediaSourceTab.bluetooth &&
+        ref.read(bluetoothMediaProvider).available) {
+      ref.read(mpdClientProvider).pause();
+      ref.read(playControllerProvider).setSource(PlaySource.bluetooth);
+    } else {
+      if (tab != MediaSourceTab.bluetooth) {
+        ref.read(bluetoothMediaProvider.notifier).pause();
+      }
+      ref.read(playControllerProvider).setSource(PlaySource.media);
+    }
+  }
+
+  void _selectSource(String source) {
     final tab = switch (source) {
       'SD' => MediaSourceTab.sd,
       'Bluetooth' => MediaSourceTab.bluetooth,
       _ => MediaSourceTab.usb,
     };
-    ref.read(mediaSourceTabProvider.notifier).set(tab);
-    if (source == 'Bluetooth' && ref.read(bluetoothMediaProvider).available) {
-      ref.read(mpdClientProvider).pause();
-      ref.read(playControllerProvider).setSource(PlaySource.bluetooth);
-    } else {
-      if (source != 'Bluetooth') {
-        ref.read(bluetoothMediaProvider.notifier).pause();
-      }
-      ref.read(playControllerProvider).setSource(PlaySource.media);
-    }
+    ref.read(mediaSourceTabProvider.notifier).set(tab, manual: true);
+    _activateSource(tab);
   }
 
   @override
